@@ -1,0 +1,43 @@
+import * as documentService from "../services/documentService.js";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function uploadDocument(req, res, next) {
+  try {
+    const { originalname, mimetype, size, buffer } = req.file;
+    const result = await documentService.createDocument({
+      originalName: originalname,
+      mimeType: mimetype,
+      sizeBytes: size,
+      buffer,
+    });
+    res.status(201).json(result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function listDocuments(req, res, next) {
+  try {
+    const { status, docType, limit, offset } = req.query;
+    const result = await documentService.listDocuments({ status, docType, limit, offset });
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getDocument(req, res, next) {
+  try {
+    if (!UUID_RE.test(req.params.id)) {
+      return res.status(404).json({ error: "document not found" });
+    }
+    const result = await documentService.getDocumentById(req.params.id);
+    if (!result) {
+      return res.status(404).json({ error: "document not found" });
+    }
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+}
