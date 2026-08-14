@@ -110,3 +110,20 @@ export async function embedTexts(texts) {
   }
   return data; // { embeddings: [[...]], dim }
 }
+
+// Returns the raw streaming Response so the caller can forward its SSE
+// body frame-by-frame. Not routed through requestJson, which awaits the
+// full body as JSON.
+export async function askStream(question, contextChunks, history) {
+  const res = await fetch(`${BASE_URL}/ask`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ question, contextChunks, history }),
+    signal: AbortSignal.timeout(180000),
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`ocr-service /ask failed (${res.status}): ${text}`);
+  }
+  return res;
+}

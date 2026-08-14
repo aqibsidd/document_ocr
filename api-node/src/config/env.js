@@ -20,4 +20,5 @@ export const env = {
   workerEnabled: process.env.WORKER_ENABLED !== "false",
   workerPollMs: Number(process.env.WORKER_POLL_MS) || 2000,
   jobMaxAttempts: Number(process.env.JOB_MAX_ATTEMPTS) || 3,
+  retrieveTopK: Number(process.env.RETRIEVE_TOP_K) || 6,
 };

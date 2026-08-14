@@ -1,4 +1,5 @@
 import { pool } from "../db/pool.js";
+import { env } from "../config/env.js";
 import * as ocrClient from "./ocrClient.js";
 
 const RESULT_LIMIT = 20;
@@ -129,4 +130,44 @@ export async function search(q, mode = "hybrid") {
   if (mode === "keyword") return keywordSearch(q);
   if (mode === "semantic") return semanticSearch(q);
   return hybridSearch(q);
+}
+
+// For RAG retrieval (the ask endpoints): top-K chunks by cosine
+// similarity, optionally scoped to one document, using the same
+// MIN_SEMANTIC_SCORE cutoff as semanticSearch so an unrelated question
+// correctly retrieves nothing rather than pgvector's always-present
+// nearest-neighbor noise.
+export async function retrieveChunks(query, { documentId, topK } = {}) {
+  const { embeddings } = await ocrClient.embedTexts([query]);
+  const vectorLiteral = `[${embeddings[0].join(",")}]`;
+
+  const params = [vectorLiteral];
+  const conditions = [];
+  if (documentId) {
+    params.push(documentId);
+    conditions.push(`c.document_id = $${params.length}`);
+  }
+  const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
+
+  params.push(topK || env.retrieveTopK);
+  const { rows } = await pool.query(
+    `SELECT c.document_id, c.page_number, c.content, d.original_name,
+            1 - (c.embedding <=> $1::vector) AS score
+     FROM chunks c
+     JOIN documents d ON d.id = c.document_id
+     ${where}
+     ORDER BY c.embedding <=> $1::vector
+     LIMIT $${params.length}`,
+    params
+  );
+
+  return rows
+    .filter((r) => Number(r.score) >= MIN_SEMANTIC_SCORE)
+    .map((r) => ({
+      documentId: r.document_id,
+      originalName: r.original_name,
+      pageNumber: r.page_number,
+      content: r.content,
+      similarity: Number(r.score),
+    }));
 }
