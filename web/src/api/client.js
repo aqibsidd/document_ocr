@@ -87,3 +87,54 @@ export async function search(q, mode = "hybrid") {
 export async function getHealth() {
   return request("/health");
 }
+
+// Streams an SSE ask response frame-by-frame via callbacks, since the
+// shared request() helper awaits a full JSON body. Uses fetch + a
+// ReadableStream reader rather than EventSource — EventSource can't send
+// a POST body, and the question has to go in the body.
+export async function askStream(
+  question,
+  { documentId, history, onToken, onSources, onDone, onError, signal } = {}
+) {
+  const path = documentId ? `/documents/${documentId}/ask` : "/ask";
+  const res = await fetch(`${API_BASE}${path}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ question, history }),
+    signal,
+  });
+
+  if (!res.ok || !res.body) {
+    let message = `Request failed (${res.status})`;
+    try {
+      const data = await res.json();
+      if (data?.error) message = data.error;
+    } catch {
+      // body wasn't JSON; keep the generic message
+    }
+    throw new Error(message);
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+
+    let idx;
+    while ((idx = buffer.indexOf("\n\n")) !== -1) {
+      const frame = buffer.slice(0, idx).trim();
+      buffer = buffer.slice(idx + 2);
+      if (!frame.startsWith("data: ")) continue;
+
+      const evt = JSON.parse(frame.slice(6));
+      if (evt.type === "token") onToken?.(evt.token);
+      else if (evt.type === "sources") onSources?.(evt.sources);
+      else if (evt.type === "done") onDone?.();
+      else if (evt.type === "error") onError?.(evt.error);
+    }
+  }
+}

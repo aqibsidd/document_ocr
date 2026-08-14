@@ -1,19 +1,23 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import PageViewer from "../components/PageViewer.jsx";
 import TextPane from "../components/TextPane.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
 import FieldEditor from "../components/FieldEditor.jsx";
+import AskPanel from "../components/AskPanel.jsx";
 import { getDocument } from "../api/client.js";
 
 export default function DocumentDetailPage() {
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
+  const pageParam = searchParams.get("page");
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
-  const [pageNumber, setPageNumber] = useState(1);
+  const [pageNumber, setPageNumber] = useState(Number(pageParam) || 1);
 
   useEffect(() => {
     let cancelled = false;
+    setData(null);
 
     async function load() {
       try {
@@ -32,6 +36,15 @@ export default function DocumentDetailPage() {
       cancelled = true;
     };
   }, [id]);
+
+  // React Router reuses this component instance across /documents/:id
+  // navigations (same route, different params), so a fresh mount alone
+  // won't re-read ?page= — e.g. clicking a second search result for a
+  // different page of the same, or a different, document. Re-sync
+  // whenever either the document or the requested page changes.
+  useEffect(() => {
+    setPageNumber(Number(pageParam) || 1);
+  }, [id, pageParam]);
 
   if (error) {
     return (
@@ -83,6 +96,10 @@ export default function DocumentDetailPage() {
 
       <div className="card field-editor-card">
         <FieldEditor documentId={id} fields={fields} onSaved={handleFieldSaved} />
+      </div>
+
+      <div className="card ask-panel-card">
+        <AskPanel documentId={id} />
       </div>
     </div>
   );
