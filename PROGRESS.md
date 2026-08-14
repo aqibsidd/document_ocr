@@ -572,3 +572,55 @@ At T01, `docker compose down` the old `rag-postgres` before bringing up
   timings). The semantic leg needs to embed the *query* text too via the
   same `/embed` endpoint before running the cosine similarity query —
   don't forget that call.
+
+## Iteration 14 — T14 — done
+- Did: `searchService.js` — `keywordSearch` (`ILIKE '%q%'` filter, ordered
+  by `pg_trgm`'s `similarity()`), `semanticSearch` (embeds the query via
+  `ocrClient.embedTexts()`, orders `chunks` by `embedding <=> query`
+  cosine distance, score = `1 - distance`), `hybridSearch` (runs both
+  concurrently, dedupes by `documentId:pageNumber`, a double-hit gets
+  `matchType: "hybrid"` and `max(score)`). Snippets return
+  `matchOffset`/`matchLength` instead of embedded highlight markup (spec's
+  route table doesn't list these fields explicitly, but the task
+  description's "highlighted by offset" phrase calls for exactly this —
+  additive fields, doesn't break the base contract). `controllers/
+  searchController.js` + `routes/search.js` wire `GET /api/search`
+  (`?q=&mode=`), defaulting to `hybrid` and short-circuiting to
+  `{results:[]}` for an empty/whitespace `q` without touching the DB.
+- **Found a real correctness problem while verifying, not just a passing
+  test**: pgvector's `<=>` operator always returns the *k nearest* rows
+  regardless of actual relevance — there is no vector query that
+  naturally returns zero rows. Verified this concretely: a first
+  threshold guess of `MIN_SEMANTIC_SCORE=0.35` let an absurd nonsense
+  query ("zqxvbnm platypus astrophysics quantum tuba xyzzy nonsense
+  999888777") score **0.48** against the one indexed invoice chunk and
+  come back as a false "semantic match" for both `semantic` and `hybrid`
+  modes. Measured several more queries directly against raw cosine scores
+  (bypassing the app filter, via `docker exec ocr-postgres psql`) to find
+  the real separation: relevant queries ("ACME SUPPLIES" 0.572, "invoice
+  total amount due" 0.641, "INV-2026-0042" 0.670) vs. unrelated ones
+  ("weather is sunny" 0.447, "purple elephants...ocean" 0.329, the
+  nonsense string 0.480) — raised the threshold to **0.5**, which sits in
+  that gap, and confirmed the fix: the same absurd query now returns
+  `results: []` under all three modes, while the real query still returns
+  its match under all three. This threshold is fixture-specific (tuned
+  against a single-chunk corpus) and should be revisited if it ever
+  starts rejecting real matches once more/varied documents are indexed —
+  noting that risk here rather than treating 0.5 as gospel.
+- Verified (Postgres + ocr-service + api-node/worker up): uploaded the
+  invoice, waited for `status: "ready"`. `mode=hybrid` with `q=ACME
+  SUPPLIES` -> 1 result, correct document, `matchType: "hybrid"`,
+  sensible snippet + offset. `mode=keyword` and `mode=semantic`
+  individually -> both return the same result. Absurd query -> `{"results":
+  []}` under all three modes, no error. Cleaned up all five tables and
+  generated storage files, killed both background processes.
+- Commit: b8fe537
+- Next: T15 — Ask endpoints (SSE). FastAPI `POST /ask` streaming tokens;
+  Node `POST /api/documents/:id/ask` (retrieve top-K within that document)
+  and `POST /api/ask` (whole corpus) re-emitting the SSE shape from spec
+  section 5. Zero retrieved chunks must produce a plain "nothing in the
+  corpus covers this" answer — never hallucinated, never the old app's
+  "I can't read files" refusal (see Iteration 0's carried-over-knowledge
+  note on this exact failure mode). Reuse `searchService.semanticSearch`
+  (or a similar direct chunk-retrieval query) for the retrieval leg rather
+  than building a new one from scratch. `RETRIEVE_TOP_K=6` from env.

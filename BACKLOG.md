@@ -108,7 +108,7 @@ Rules for editing this file:
   inserts `chunks` with embeddings and sets `status='ready'`.
   Verify: after upload completes, `docker exec ocr-postgres psql -U ocruser -d ocrdb -c "SELECT count(*) FROM chunks WHERE embedding IS NOT NULL;"` is > 0 and `GET /api/documents/:id` shows `status:"ready"`.
 
-- [ ] **T14 — Search endpoint**
+- [x] **T14 — Search endpoint**
   `services/searchService.js`: keyword (`pg_trgm`/`ILIKE` over `pages.ocr_text`),
   semantic (pgvector cosine over `chunks`), and `hybrid` merging both with
   deduplication by `(documentId, pageNumber)`. Returns snippets with the match
