@@ -13,7 +13,7 @@ Rules for editing this file:
 
 ## Phase 0 — Foundation
 
-- [ ] **T01 — Restructure the repo skeleton**
+- [x] **T01 — Restructure the repo skeleton**
   `git mv backend api-node`, `git mv frontend web`, create `ocr-service/`,
   `scripts/`, `storage/{originals,pages,fixtures}` with `.gitkeep`. Delete the
   RAG-specific files `api-node/src/ragService.js` and `api-node/src/fileLoader.js`
