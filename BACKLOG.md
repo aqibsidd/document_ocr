@@ -157,7 +157,7 @@ Rules for editing this file:
   styling for null values, and a save-all action.
   Verify: `npm run build` passes; editing a value and saving persists across a page reload; the verify toggle persists.
 
-- [ ] **T21 — Search page + ask panel**
+- [x] **T21 — Search page + ask panel**
   `SearchPage.jsx` with mode switch (hybrid/keyword/semantic), result cards
   linking to the exact page, and `AskPanel.jsx` + `useAskStream.js` consuming
   the SSE stream token-by-token with a collapsible sources list. Mount the ask

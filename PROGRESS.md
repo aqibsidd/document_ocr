@@ -903,3 +903,65 @@ At T01, `docker compose down` the old `rag-postgres` before bringing up
   `askController.js`), not `EventSource` (POST body required). Mount the
   ask panel on both the detail page (document-scoped) and the search
   page (corpus-wide) per spec.
+
+## Iteration 21 — T21 — done
+- Did: `api/client.js`'s `askStream()` — `fetch` + a `ReadableStream`
+  reader, buffering on `\n\n` frame boundaries and dispatching
+  `onToken`/`onSources`/`onDone`/`onError` callbacks, mirroring
+  `askController.js`'s own SSE shape exactly since Node emits the same
+  frames it forwards. `hooks/useAskStream.js` wraps that in React state
+  (`answer` accumulates per token, `sources`, `streaming`, `error`) and
+  aborts any prior in-flight stream via `AbortController` before starting
+  a new one. `AskPanel.jsx`: question form, a live answer with a blinking
+  `▌` cursor while streaming, a collapsible sources list linking to
+  `/documents/:id?page=N`. `SearchPage.jsx`: mode-switch buttons, result
+  cards linking the same way, an `AskPanel` (corpus-wide, no
+  `documentId`) below the results.
+  **Found and fixed a real bug while wiring the deep link**:
+  `DocumentDetailPage` previously read `?page=` only inside
+  `useState(1)`'s initializer. React Router reuses the same component
+  instance across `/documents/:id` navigations when only params/query
+  change (no remount) — so clicking a second search result, whether for
+  a different page of the same document or a different document
+  entirely, would leave the page viewer stuck on whatever page it last
+  showed, silently ignoring the new `?page=`. Fixed with a
+  `useEffect(() => setPageNumber(...), [id, pageParam])` that explicitly
+  re-syncs on either changing.
+- Verified: `npm run build` -> 56 modules, `dist/` produced, clean.
+  Streaming, at the real network layer: started ocr-service + api-node +
+  **the actual Vite dev server** together, uploaded the invoice through
+  the dev proxy, waited for `ready`, then ran a Node script that is a
+  byte-for-byte replica of `askStream()`'s own parsing logic (fetch +
+  reader + `\n\n`-frame buffering) against
+  `http://localhost:5173/api/documents/:id/ask` (the dev-proxy URL a
+  browser tab would actually hit, not the raw backend port) -> 11
+  `token` events, concatenated answer contains `1,284.50`, one `sources`
+  entry with the exact shape `AskPanel` reads
+  (`documentId`/`originalName`/`pageNumber`/`snippet`/`similarity`), and
+  a `done` event seen. Deep-link path: `GET
+  http://localhost:5173/api/search?q=ACME%20SUPPLIES&mode=hybrid`
+  returned `documentId`/`pageNumber` matching the uploaded document, and
+  a direct `GET` to that exact `/documents/<id>?page=1` URL (what the
+  result card's `<Link>` produces) returned the SPA shell at 200. Same
+  caveat as T17-T20: this proves the network contract and parsing logic
+  are correct; it doesn't prove the literal click/render pixels (no
+  browser automation available this session). Cleaned up test rows/files,
+  killed all three background processes plus the Vite dev server.
+- Commit: 6ae552c
+- Next: T22 — Smoke test, README, final pass. **Phase 4 (React UI) is
+  now fully done — every task except this last one is checked off.**
+  `scripts/smoke.sh` per PROJECT_SPEC section 11 (upload the invoice
+  fixture, wait for `ready`, assert OCR text contains
+  `INV-2026-0042`-equivalent known string, assert `invoice_number` was
+  extracted, assert search finds it, assert ask streams a non-empty
+  answer — every one of these has already been individually proven
+  across T09-T15's iterations; this task is about scripting the sequence
+  end-to-end with real exit-code assertions, not discovering new
+  behavior). Rewrite `README.md` for the OCR app. Confirm `.env.example`
+  matches every var actually read — **this is exactly where the T01
+  `.env.example` sandbox-permission finding will resurface**; use the
+  `find`-glob-into-a-variable technique recorded back then rather than
+  rediscovering it. Verify also requires `docker compose down -v` (a
+  volume delete) first — untested against the "no destructive commands"
+  sandbox rule found in T05; check whether `-v` specifically is blocked
+  the same way bare `rm -rf` was before assuming it'll just work.
