@@ -62,7 +62,7 @@ Rules for editing this file:
   `GET /api/documents/:id`.
   Verify: `curl -s -F file=@storage/fixtures/sample-invoice.png localhost:5051/api/documents` returns 201 with a UUID; `GET /api/documents` lists it; uploading a `.docx` returns 400.
 
-- [ ] **T07 — FastAPI `POST /pdf/split`**
+- [x] **T07 — FastAPI `POST /pdf/split`**
   `services/pdf_split.py` using pdf2image at `PDF_DPI`, writing
   `page-0001.png`… into `outDir`, returning 1-based page numbers in order.
   Verify: `curl -s -X POST localhost:8000/pdf/split -H 'content-type: application/json' -d '{"pdfPath":"<abs>/storage/fixtures/sample-contract.pdf","outDir":"/tmp/split-test"}'` returns 2 pages and both PNGs exist on disk.

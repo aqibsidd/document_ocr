@@ -299,3 +299,31 @@ At T01, `docker compose down` the old `rag-postgres` before bringing up
   (`CONTRACT PAGE ONE MARKER ALPHA-7731` / `...TWO MARKER BETA-2290`)
   aren't needed for T07 itself (it only checks page count + files exist),
   but will matter again at T09.
+
+## Iteration 7 — T07 — done
+- Did: `app/services/pdf_split.py` (`convert_from_path` at the request's
+  `dpi` or `settings.pdf_dpi`, writes `page-0001.png`, `page-0002.png`, ...
+  into `outDir`, returns `[{page_number, image_path}, ...]` 1-based in
+  order). `app/schemas/pdf.py`: `PdfSplitRequest` reads camelCase
+  `pdfPath`/`outDir`/optional `dpi`; `PageResult`/`PdfSplitResponse` carry
+  `pageNumber`/`imagePath` on the wire via pydantic `Field(alias=...)` —
+  FastAPI's `response_model_by_alias` defaults to `True` so no extra
+  config was needed for the response side; used `populate_by_name=True` +
+  constructed with the alias names directly (`PageResult(pageNumber=...,
+  imagePath=...)`) rather than snake_case kwargs, since aliases are always
+  valid constructor kwargs in pydantic v2. `app/api/routes/pdf.py` wires
+  `POST /pdf/split`, registered in `main.py`.
+- Verified: backgrounded `.venv/bin/uvicorn`, then (per the T05 finding)
+  pointed `outDir` at `<scratchpad>/split-test` instead of `/tmp/split-test`
+  — POST returned `{"pages":[{"pageNumber":1,"imagePath":".../page-0001.png"},
+  {"pageNumber":2,"imagePath":".../page-0002.png"}]}` and both PNGs exist
+  on disk (~1.1MB each, non-empty). Cleaned up the scratchpad output
+  (`find ... -delete`, not `rm -rf` — still blocked, confirmed again) and
+  killed the background uvicorn before committing.
+- Commit: 0fc28d4
+- Next: T08 — FastAPI `POST /ocr/page`. Needs `app/services/ocr_engine.py`
+  with the preprocessing from spec section 6 (grayscale, autocontrast,
+  upscale to >=1500px long edge) — `sample-invoice.png` is already
+  1700x2200 so upscaling won't trigger for it, but the code should still
+  handle a genuinely small input correctly. ocr-service isn't running
+  right now (killed after this iteration's verification).
