@@ -133,7 +133,7 @@ Rules for editing this file:
   Delete the old RAG chat UI from `App.jsx`.
   Verify: `cd web && npm i && npm run build` succeeds with no errors or warnings about missing modules, and `dist/` is produced.
 
-- [ ] **T17 — Upload page**
+- [x] **T17 — Upload page**
   `Dropzone.jsx` (drag-drop + click, client-side type/size validation matching
   the server), upload progress, then `useJobPolling` showing live per-stage job
   status until `ready`, with a link to the document. Handles and displays 400/502.

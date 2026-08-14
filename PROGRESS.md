@@ -713,3 +713,63 @@ At T01, `docker compose down` the old `rag-postgres` before bringing up
   built and verified in T09) until `ready`. Client-side MIME/size
   validation should mirror `middleware/upload.js`'s allowlist
   (`ALLOWED_MIME_TYPES`) and `MAX_UPLOAD_MB` exactly, not drift from it.
+
+## Iteration 17 — T17 — done
+- Did: `Dropzone.jsx` (drag-drop via `onDrop`/`onDragOver`/`onDragLeave`,
+  click-to-choose via a hidden file input, keyboard-activatable; MIME
+  allowlist and `MAX_UPLOAD_MB=25` duplicated from
+  `api-node/src/middleware/upload.js` with a comment flagging where to
+  keep them in sync, since `web/` and `api-node/` share no code).
+  `hooks/useJobPolling.js`: polls `GET /api/jobs?documentId=` +
+  `GET /api/documents/:id` together every 2s, stops once `document.status`
+  is `ready`/`failed`, keeps retrying through transient poll errors rather
+  than giving up. `JobStatus.jsx`: per-stage pills for `ocr`/`extract`/
+  `embed`, `"pending"` for a stage whose job row doesn't exist yet.
+  `UploadPage.jsx` wires it all together — upload errors and poll errors
+  both surface through `api/client.js`'s one error convention, a `ready`
+  document shows a `<Link to="/documents/:id">`, a `failed` one shows its
+  `documents.error`.
+- **Verification note, read before treating this as fully proven**: this
+  task's `Verify:` calls for literally dragging a file in a browser. No
+  browser-automation tool (e.g. `claude-in-chrome`) is available in this
+  autonomous session — confirmed via `ToolSearch` before proceeding,
+  nothing surfaced. Substituted the closest faithful equivalent: started
+  the real Vite dev server (not just `npm run build`) alongside Postgres
+  + ocr-service + api-node, then drove the **exact same network path**
+  the browser's JS would use — `POST http://localhost:5173/api/documents`
+  through Vite's dev proxy (not directly to :5051), confirming the proxy
+  itself works, not just the backend. Polled
+  `GET http://localhost:5173/api/documents/:id` the same way
+  `useJobPolling` does -> `ocr_done` -> `extracted` -> `ready` in 6 polls.
+  `GET .../api/jobs?documentId=` -> all three stages `succeeded`, exactly
+  what `JobStatus` would render. Also confirmed a **direct** GET to
+  `http://localhost:5173/documents/<id>` (a full-page-load scenario, e.g.
+  a refresh) returns the SPA shell at 200, not a 404 — so the `<Link>`
+  target is genuinely reachable, not just via client-side push-state.
+  What this does NOT prove: that the literal mouse-drag DOM event fires
+  `handleDrop` correctly, or that the rendered pixels look right. The
+  drag-handler code follows the standard, well-established React pattern
+  (`preventDefault` on `dragover`/`drop`, read `e.dataTransfer.files`) —
+  low-risk to have gotten wrong, but genuinely untested at the DOM-event
+  level. Flagging this honestly rather than claiming full verification;
+  if real browser testing becomes available later, this is the task to
+  re-check first.
+- Verified: `npm run build` -> 49 modules, `dist/` produced, no
+  errors/warnings. End-to-end flow (described above) reached `ready` with
+  all three job stages `succeeded` and the detail route reachable.
+  Cleaned up test rows/files, killed all three background processes
+  (vite, api-node, ocr-service).
+- Commit: c742ea0
+- Next: T18 — Documents list page. Table with `StatusBadge` component
+  (not built yet — spec lists it under `components/`), reprocess/delete
+  actions. **This is the task that adds `POST
+  /api/documents/:id/reprocess` and `DELETE /api/documents/:id`
+  server-side** (T16's iteration note already flagged these don't exist
+  yet) — needs both the API routes/controller/service work AND the UI
+  wiring in the same task. Delete must remove `storage/originals/<id>`
+  and `storage/pages/<id>` (there's a natural home for this in
+  `storageService.js`, which already computes `STORAGE_ROOT`). Same
+  browser-verification caveat as T17 applies to the empty-state/
+  actions-render checks; the reprocess-returns-to-ready and delete-
+  removes-files behaviors can be verified at the API+filesystem level via
+  direct HTTP calls the same way T17's flow was.
