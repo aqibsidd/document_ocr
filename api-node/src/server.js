@@ -4,6 +4,7 @@ import { env } from "./config/env.js";
 import { logger } from "./utils/logger.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import routes from "./routes/index.js";
+import { startWorker } from "./services/worker.js";
 
 export function createApp() {
   const app = express();
@@ -24,4 +25,7 @@ if (isMain) {
   app.listen(env.port, () => {
     logger.info(`api-node listening on http://localhost:${env.port}`);
   });
+  if (env.workerEnabled) {
+    startWorker();
+  }
 }

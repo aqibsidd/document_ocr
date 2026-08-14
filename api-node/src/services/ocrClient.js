@@ -21,3 +21,35 @@ export async function getHealth() {
     return { reachable: false };
   }
 }
+
+export async function splitPdf(pdfPath, outDir) {
+  const { ok, status, data } = await requestJson(
+    "/pdf/split",
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ pdfPath, outDir }),
+    },
+    60000
+  );
+  if (!ok) {
+    throw new Error(`ocr-service /pdf/split failed (${status}): ${JSON.stringify(data)}`);
+  }
+  return data; // { pages: [{ pageNumber, imagePath }] }
+}
+
+export async function ocrPage(imagePath) {
+  const { ok, status, data } = await requestJson(
+    "/ocr/page",
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ imagePath }),
+    },
+    60000
+  );
+  if (!ok) {
+    throw new Error(`ocr-service /ocr/page failed (${status}): ${JSON.stringify(data)}`);
+  }
+  return data; // { text, confidence, wordCount }
+}

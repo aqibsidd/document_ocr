@@ -41,3 +41,37 @@ export async function getDocument(req, res, next) {
     next(err);
   }
 }
+
+export async function getDocumentText(req, res, next) {
+  try {
+    if (!UUID_RE.test(req.params.id)) {
+      return res.status(404).json({ error: "document not found" });
+    }
+    const result = await documentService.getDocumentText(req.params.id);
+    if (!result) {
+      return res.status(404).json({ error: "document not found" });
+    }
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getPageImage(req, res, next) {
+  try {
+    if (!UUID_RE.test(req.params.id)) {
+      return res.status(404).json({ error: "document not found" });
+    }
+    const pageNumber = Number(req.params.n);
+    if (!Number.isInteger(pageNumber) || pageNumber < 1) {
+      return res.status(400).json({ error: "page number must be a positive integer" });
+    }
+    const imagePath = await documentService.getPageImagePath(req.params.id, pageNumber);
+    if (!imagePath) {
+      return res.status(404).json({ error: "page not found" });
+    }
+    res.sendFile(imagePath);
+  } catch (err) {
+    next(err);
+  }
+}

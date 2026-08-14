@@ -7,5 +7,7 @@ const router = Router();
 router.post("/documents", uploadSingle("file"), documentsController.uploadDocument);
 router.get("/documents", documentsController.listDocuments);
 router.get("/documents/:id", documentsController.getDocument);
+router.get("/documents/:id/text", documentsController.getDocumentText);
+router.get("/documents/:id/pages/:n/image", documentsController.getPageImage);
 
 export default router;

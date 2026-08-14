@@ -72,3 +72,29 @@ export async function getDocumentById(id) {
     jobs: jobsResult.rows,
   };
 }
+
+export async function getDocumentText(id) {
+  const { rows } = await pool.query(
+    "SELECT id, page_count FROM documents WHERE id = $1",
+    [id]
+  );
+  if (rows.length === 0) return null;
+
+  const { rows: pageRows } = await pool.query(
+    "SELECT ocr_text FROM pages WHERE document_id = $1 ORDER BY page_number",
+    [id]
+  );
+
+  return {
+    text: pageRows.map((r) => r.ocr_text || "").join("\n\n"),
+    pageCount: rows[0].page_count,
+  };
+}
+
+export async function getPageImagePath(documentId, pageNumber) {
+  const { rows } = await pool.query(
+    "SELECT image_path FROM pages WHERE document_id = $1 AND page_number = $2",
+    [documentId, pageNumber]
+  );
+  return rows[0]?.image_path || null;
+}

@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "migrate": "node src/db/migrate.js"
+    "migrate": "node src/db/migrate.js",
+    "worker": "node src/services/worker.js"
   },
   "dependencies": {
     "@langchain/core": "^0.3.17",
