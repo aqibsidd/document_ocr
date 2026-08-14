@@ -523,3 +523,52 @@ At T01, `docker compose down` the old `rag-postgres` before bringing up
   before assuming a clean slate). `EMBED_DIM=768` must match `chunks
   .embedding VECTOR(768)` from T02's migration — nomic-embed-text's
   native dimension, so this should just line up if unchanged.
+
+## Iteration 13 — T13 — done
+- Did: **Found a real dependency gap first**: `RecursiveCharacterTextSplitter`
+  isn't importable from either `langchain_text_splitters` or
+  `langchain.text_splitter` in the installed `langchain==1.3.15` — that
+  package's 1.x line moved text splitting out of core entirely into its
+  own `langchain-text-splitters` package, which isn't pulled in
+  transitively. Added it to `requirements.txt` and installed it (genuinely
+  needed by this task, not scope creep). `app/services/chunking.py`
+  splits each page's text independently so `pageNumber` stays attached to
+  every chunk, with `chunkIndex` a running sequence across the whole
+  document in page order (spec doesn't fix whether chunkIndex is
+  per-page or document-wide — document-wide felt like the more useful
+  convention for later ordering/dedup, noting the assumption).
+  `app/schemas/chunk.py` + `routes/chunk.py`: `POST /chunk`. 
+  `app/schemas/embed.py` + `routes/embed.py`: `POST /embed` via the
+  existing `get_embeddings_model()`, returns `dim` from the first
+  vector's length. Both registered in `main.py`.
+  api-node: `ocrClient.chunkPages()` / `embedTexts()` wrappers. New
+  `runEmbedStage` in `worker.js`: pulls all pages' `ocr_text`, chunks via
+  ocr-service, embeds every chunk in one batched call, inserts each into
+  `chunks` (embedding passed as a bracketed string literal like
+  `[0.1,0.2,...]` — pgvector's own input parser handles the text-protocol
+  value via the column's implicit cast, no special node-postgres type
+  handling needed), then sets `status='ready'`. Added to
+  `STAGE_HANDLERS`.
+- Verified in isolation first: `POST /chunk` with two pages of filler
+  text -> 4 chunks, `pageNumber`/`chunkIndex` correct on each. `POST
+  /embed` with 2 texts -> `dim: 768`, both vectors length 768 (matches
+  `EMBED_DIM` and the `chunks.embedding VECTOR(768)` column — confirmed
+  the previously-noted assumption held). Then full pipeline: uploaded
+  `sample-invoice.png`, polled to `status: "ready"` (`ocr_done` ->
+  `extracted` -> `ready`, ~9s total for this run). `docker exec
+  ocr-postgres psql ... "SELECT count(*) FROM chunks WHERE embedding IS
+  NOT NULL"` -> `1` (this short invoice produced exactly one chunk under
+  `CHUNK_SIZE=1000`). Spot-checked the row directly: `vector_dims
+  (embedding) = 768`, `content` starts with the real invoice text,
+  `page_number = 1`. Cleaned up all five tables' test rows and generated
+  files, killed both background processes.
+- Commit: fdd50df
+- Next: T14 — Search endpoint. `services/searchService.js`: keyword
+  (`pg_trgm`/`ILIKE` over `pages.ocr_text`), semantic (pgvector cosine
+  over `chunks`), `hybrid` merging both with dedup by
+  `(documentId, pageNumber)`. Needs a document already at `status:
+  "ready"` to search against — upload + wait through the full pipeline
+  again (now ~10-25s end to end based on this iteration and T9-T11's
+  timings). The semantic leg needs to embed the *query* text too via the
+  same `/embed` endpoint before running the cosine similarity query —
+  don't forget that call.

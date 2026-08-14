@@ -102,7 +102,7 @@ Rules for editing this file:
 
 ## Phase 3 — Search and ask
 
-- [ ] **T13 — Chunk + embed pipeline**
+- [x] **T13 — Chunk + embed pipeline**
   FastAPI `POST /chunk` (RecursiveCharacterTextSplitter, keeps `pageNumber`)
   and `POST /embed` (nomic-embed-text, returns `dim`). Worker `embed` stage
   inserts `chunks` with embeddings and sets `status='ready'`.
