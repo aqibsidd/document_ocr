@@ -2,7 +2,15 @@
   "permissions": {
     "allow": [
       "Bash(git -C /Users/mudassirsiddiqui/Downloads/rag-chat-app -c 'user.name=Mudassir Siddiqui' -c user.email=aqib.siddiqui@ambak.com commit -q -m 'Add loop-engineering scaffold for the Document OCR App pivot *)",
-      "Bash(ollama list *)"
+      "Bash(ollama list *)",
+      "Bash(brew install *)",
+      "Bash(claude plugin *)",
+      "Bash(tesseract --version)",
+      "Bash(pdftoppm -v)",
+      "Bash(tesseract --list-langs)",
+      "Bash(git -C /Users/mudassirsiddiqui/Downloads/rag-chat-app add -A)",
+      "Bash(git -C /Users/mudassirsiddiqui/Downloads/rag-chat-app -c 'user.name=Mudassir Siddiqui' -c user.email=aqib.siddiqui@ambak.com commit -q -m 'Record verified host prerequisites in the loop journal *)",
+      "Bash(git -C /Users/mudassirsiddiqui/Downloads/rag-chat-app log --oneline)"
     ]
   }
 }

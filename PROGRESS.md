@@ -28,9 +28,24 @@ The next iteration needs the error text to avoid repeating the attempt.
 - Verified: `git log --oneline` -> `3a1ba9d` holds the complete working RAG app
   as a rollback point. `claude plugin install ralph-loop@claude-plugins-official`
   -> installed, user scope.
-- Commit: 3a1ba9d (pre-pivot snapshot)
+- Commit: 3a1ba9d (pre-pivot snapshot), 1bec92d (this scaffold)
 - Next: T01. Nothing exists yet for the OCR app — T01 is a pure restructuring
   task and touches no application logic.
+
+### Host prerequisites — all verified present, do not re-install
+
+| Tool | Version | Note |
+|---|---|---|
+| tesseract | 5.5.3 (leptonica 1.87.0) | `/opt/homebrew/bin/tesseract`, langs: `eng`, `osd`, `snum` |
+| pdftoppm (poppler) | 26.08.0 | `/opt/homebrew/bin/pdftoppm`, backs pdf2image |
+| ollama | installed | `llama3.2:latest` (2.0 GB) and `nomic-embed-text:latest` (274 MB) both pulled |
+| docker | running | container is still the **old** `rag-postgres`; T01 replaces it with `ocr-postgres` |
+
+Only `eng` traineddata is installed. `TESSERACT_LANG` must default to `eng`;
+do not reference other languages without installing them first.
+
+At T01, `docker compose down` the old `rag-postgres` before bringing up
+`ocr-postgres`, or port 5432 will already be bound.
 
 ### Carried-over knowledge from the old RAG app (do not re-learn these)
 
