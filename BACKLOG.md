@@ -36,7 +36,7 @@ Rules for editing this file:
   `GET /health` reports Tesseract version and Ollama reachability.
   Verify: `cd ocr-service && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/uvicorn app.main:app --port 8000 &` then `curl -s localhost:8000/health` returns `{"ok":true,...}` with a real `tesseractVersion`.
 
-- [ ] **T04 — Express skeleton + health**
+- [x] **T04 — Express skeleton + health**
   Rewrite `api-node/src/server.js` to app-factory + listen only. Add
   `config/env.js` (validates required vars, exits with a clear message if
   missing), `middleware/errorHandler.js`, `utils/logger.js`, `routes/health.js`,

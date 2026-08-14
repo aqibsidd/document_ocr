@@ -160,3 +160,37 @@ At T01, `docker compose down` the old `rag-postgres` before bringing up
   from T01 — this is the task that fixes that). ocr-service isn't running
   in the background right now (I killed it after verifying); T04's own
   Verify needs it up again first.
+
+## Iteration 4 — T04 — done
+- Did: Rewrote `server.js` as an app-factory (`createApp()`) with a
+  listen-only guard for direct execution — fixes the dangling imports of
+  the deleted `ragService.js`/`fileLoader.js` from T01. Added
+  `config/env.js` (validates `DATABASE_URL`/`OCR_SERVICE_URL` are present,
+  `process.exit(1)` with a clear message otherwise; other vars get sane
+  defaults). Added `middleware/errorHandler.js`, `utils/logger.js`,
+  `services/ocrClient.js` (sole owner of `OCR_SERVICE_URL`),
+  `routes/health.js` + `routes/index.js`. Updated `pool.js` to read
+  `env.databaseUrl` instead of `process.env` directly, now that
+  `config/env.js` centralizes that.
+- **Found and fixed a real bug while verifying**: `pg`'s `Pool` emits an
+  `'error'` event when an already-connected idle client's connection
+  drops (e.g. Postgres stopping under it), and with no listener Node
+  treats that as an unhandled error and kills the whole process — not a
+  graceful `db:false`, an actual crash. Confirmed the crash first (full
+  stack trace, `ECONNRESET`-style `57P01 terminating connection due to
+  administrator command`), then added `pool.on("error", ...)` in
+  `pool.js` to swallow it, and re-verified: server survives.
+- Verified: with ocr-service (`.venv/bin/uvicorn`, backgrounded) and
+  Postgres both up, `GET /api/health` -> `{"ok":true,"db":true,"ocrService":true,"ollama":true}`.
+  `docker compose stop postgres`, same request ->
+  `{"ok":true,"db":false,"ocrService":true,"ollama":true}` — process still
+  alive (`ps -p <pid>` confirmed) the whole time, no crash. Brought
+  Postgres back up (`docker compose start postgres`) and killed both
+  background processes (ports 5051, 8000) before committing.
+- Commit: 97e0f4a
+- Next: T05 — Test fixtures (`scripts/make-fixtures.py`, Pillow-rendered
+  invoice PNG + 2-page PDF). Nothing later in the loop can verify anything
+  end-to-end without these; T06 onward all depend on
+  `storage/fixtures/sample-invoice.png` and `sample-contract.pdf` existing.
+  Need to check if Pillow can render text with a real font at whatever
+  Python is on this host, or if a bundled/system font path needs finding.
