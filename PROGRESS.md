@@ -487,3 +487,39 @@ At T01, `docker compose down` the old `rag-postgres` before bringing up
   /api/documents/:id/fields/:key` needs a document with fields already
   populated to test against meaningfully (upload + wait for extract, or
   insert a row directly). 404 on unknown key, 400 on empty body.
+
+## Iteration 12 — T12 — done
+- Did: `documentService.updateField(documentId, fieldKey, {editedValue,
+  isVerified})` builds a dynamic `SET` clause from whichever of the two
+  is provided (plus `updated_at = now()` always) and returns the updated
+  row, or `undefined`/`null` if the key doesn't exist for that document.
+  `controllers/fieldsController.js` does the request-shape checks before
+  calling it: 404 if the document id isn't a UUID shape at all, 400 if
+  the body has neither `editedValue` nor `isVerified`, 404 if the update
+  affected no row (unknown field key). `routes/fields.js` wires `PATCH
+  /api/documents/:id/fields/:key`, mounted in `routes/index.js`.
+- Verified (Postgres + ocr-service + api-node/worker up): uploaded
+  `sample-invoice.png`, waited for `status: extracted`, then PATCHed
+  `invoice_number` with `{editedValue:"INV-CORRECTED", isVerified:true}`
+  -> 200 with the updated field row
+  (`edited_value:"INV-CORRECTED", is_verified:true`, `field_value` still
+  the original `INV-2026-0042`). Follow-up `GET /api/documents/:id` shows
+  both changes persisted. Also checked the two edge cases the task
+  description calls out beyond the one example curl: PATCHing a
+  nonexistent key -> `404 {"error":"field not found"}`; PATCHing with an
+  empty `{}` body -> `400 {"error":"editedValue or isVerified is
+  required"}`. Cleaned up test rows and files, killed both background
+  processes.
+- Commit: 01ebd1c
+- Next: T13 — Chunk + embed pipeline. FastAPI `POST /chunk`
+  (RecursiveCharacterTextSplitter) and `POST /embed`
+  (`nomic-embed-text`) — first task to actually exercise the embeddings
+  side of `services/llm.py` from T10 (`get_embeddings_model()` exists but
+  has never been called yet). Worker's `embed` stage handler finally
+  gets added to `STAGE_HANDLERS` — there's already an `embed` job sitting
+  `queued` from every document processed in T10/T11/T12's manual testing
+  (all cleaned up before committing, so the queue should be empty
+  again, but worth double-checking `SELECT * FROM jobs` is actually empty
+  before assuming a clean slate). `EMBED_DIM=768` must match `chunks
+  .embedding VECTOR(768)` from T02's migration — nomic-embed-text's
+  native dimension, so this should just line up if unchanged.

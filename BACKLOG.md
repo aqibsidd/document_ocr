@@ -95,7 +95,7 @@ Rules for editing this file:
   `status='extracted'`, queue `embed`.
   Verify: upload `sample-invoice.png`, wait for the extract job to succeed, `GET /api/documents/:id` returns `doc_type:"invoice"` and a non-empty `fields` array containing `invoice_number`.
 
-- [ ] **T12 — Field review endpoint**
+- [x] **T12 — Field review endpoint**
   `PATCH /api/documents/:id/fields/:key` accepting `{editedValue, isVerified}`,
   updating `updated_at`, 404 on unknown key, 400 on empty body.
   Verify: `curl -s -X PATCH localhost:5051/api/documents/<id>/fields/invoice_number -H 'content-type: application/json' -d '{"editedValue":"INV-CORRECTED","isVerified":true}'` returns the updated field, and a subsequent `GET /api/documents/:id` reflects both changes.
