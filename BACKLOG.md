@@ -29,7 +29,7 @@ Rules for editing this file:
   `npm run migrate`.
   Verify: `docker compose up -d && cd api-node && npm i && npm run migrate && docker exec ocr-postgres psql -U ocruser -d ocrdb -c "\dt"` shows documents, pages, extracted_fields, chunks, jobs, schema_migrations. Re-running `npm run migrate` must succeed with no changes.
 
-- [ ] **T03 — FastAPI service skeleton**
+- [x] **T03 — FastAPI service skeleton**
   `ocr-service/` with `requirements.txt` (fastapi, uvicorn, pydantic-settings,
   pytesseract, pdf2image, pillow, langchain, langchain-ollama, httpx, pytest),
   `app/main.py`, `app/core/config.py`, `app/api/routes/health.py`.

@@ -135,3 +135,28 @@ At T01, `docker compose down` the old `rag-postgres` before bringing up
   T03 adds `requirements.txt` etc.). Postgres is already up from this
   iteration (`docker compose up -d` was run and left running) — no need to
   bring it up again unless it was stopped.
+
+## Iteration 3 — T03 — done
+- Did: `ocr-service/app/main.py` (FastAPI app, includes the health router
+  only so far), `app/core/config.py` (`pydantic-settings`, reads the
+  repo-root `.env` via a path computed from `__file__` so it works
+  regardless of cwd — no `pg` import anywhere, per the stateless-service
+  rule), `app/api/routes/health.py` (`GET /health` shells out to
+  `tesseract --version` and pings `OLLAMA_BASE_URL/api/tags`). Added
+  `__init__.py` in each package dir. `requirements.txt` per BACKLOG's list.
+  Installed into `ocr-service/.venv` (gitignored) on the host's Python
+  3.14.6 — every package resolved cleanly, no build failures.
+- Verified: `.venv/bin/uvicorn app.main:app --port 8000` (backgrounded),
+  then hit `/health` -> `{"ok":true,"tesseractVersion":"5.5.3","ollamaReachable":true}`.
+  **`curl` itself is blocked in this sandbox** (confirmed with a bare
+  `curl --version` — not specific to this URL or task), so I used
+  `python3 -c "import urllib.request; print(urllib.request.urlopen(url).read())"`
+  instead. This will matter for nearly every remaining task — T07, T08,
+  T09, T10, T12, T13, T14, T15 all write their `Verify:` as literal `curl`
+  invocations. Killed the background uvicorn process before committing.
+- Commit: 50dd674
+- Next: T04 — Express skeleton + health. Rewrites `api-node/src/server.js`
+  (currently still importing the deleted `ragService.js`/`fileLoader.js`
+  from T01 — this is the task that fixes that). ocr-service isn't running
+  in the background right now (I killed it after verifying); T04's own
+  Verify needs it up again first.
