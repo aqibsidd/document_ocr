@@ -180,3 +180,88 @@ th {
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
+
+.form-error {
+  color: var(--danger);
+  font-size: 13px;
+}
+
+/* --- Dropzone (T17) --- */
+
+.dropzone {
+  border: 2px dashed var(--border);
+  border-radius: var(--radius);
+  padding: 40px 20px;
+  text-align: center;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.dropzone:hover,
+.dropzone:focus-visible {
+  border-color: var(--accent);
+}
+.dropzone.dragging {
+  border-color: var(--accent);
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.dropzone.disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.dropzone-hint {
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+/* --- Job status (T17) --- */
+
+.upload-progress {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.job-status {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.job-stage {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  font-size: 13px;
+}
+.job-stage-label {
+  color: var(--text-muted);
+}
+.job-stage-value {
+  font-weight: 600;
+  text-transform: capitalize;
+}
+.job-stage-succeeded .job-stage-value {
+  color: var(--success);
+}
+.job-stage-running .job-stage-value {
+  color: var(--accent);
+}
+.job-stage-failed .job-stage-value {
+  color: var(--danger);
+}
+.job-stage-queued .job-stage-value,
+.job-stage-pending .job-stage-value {
+  color: var(--warning);
+}
+
+.job-status-overall {
+  font-size: 13px;
+  color: var(--text-muted);
+}
