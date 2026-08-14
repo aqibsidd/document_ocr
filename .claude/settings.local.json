@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git -C /Users/mudassirsiddiqui/Downloads/rag-chat-app -c 'user.name=Mudassir Siddiqui' -c user.email=aqib.siddiqui@ambak.com commit -q -m 'Add loop-engineering scaffold for the Document OCR App pivot *)",
+      "Bash(ollama list *)"
+    ]
+  }
+}
