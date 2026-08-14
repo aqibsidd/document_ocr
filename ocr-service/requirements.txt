@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+pydantic-settings
+pytesseract
+pdf2image
+pillow
+langchain
+langchain-ollama
+httpx
+pytest
