@@ -965,3 +965,64 @@ At T01, `docker compose down` the old `rag-postgres` before bringing up
   volume delete) first — untested against the "no destructive commands"
   sandbox rule found in T05; check whether `-v` specifically is blocked
   the same way bare `rm -rf` was before assuming it'll just work.
+
+## Iteration 22 — T22 — done (final task)
+- Did: `scripts/smoke.sh` — starts `ocr-service`/`api-node` itself if
+  their `/health` isn't already responding, uploads
+  `storage/fixtures/sample-invoice.png`, polls to `status: "ready"`,
+  then asserts (via `python3 -c` one-liners for JSON parsing rather than
+  adding `jq` as a new, undocumented host dependency — `python3` is
+  already required by `ocr-service`): OCR text contains `INV-2026-0042`,
+  `invoice_number` was extracted with that exact value, `GET
+  /api/search?q=ACME%20SUPPLIES&mode=hybrid` finds the document, and
+  `POST .../ask` streams a non-empty concatenated answer. Prints
+  `PASS`/`FAIL` per assertion, tallies both, exits non-zero if any
+  failed. **`docker compose down -v` (the literal Verify prep step)
+  is NOT blocked by this sandbox** — tested in isolation first; only
+  bare `rm -rf` was ever actually restricted, so no substitution needed
+  here. **Found and fixed a real bug** while first testing the script's
+  own cleanup: it captured each background service's PID via `lsof`
+  immediately after backgrounding it, before the process had actually
+  bound its port — `lsof` came back empty, the PID variable stayed
+  unset, and the exit trap's `kill` silently no-op'd, leaking both
+  processes past the script's lifetime (caught by literally checking
+  `lsof -ti:8000,5051` was non-empty after a run that claimed to clean
+  up). Fixed by re-querying `lsof` at cleanup time instead of trusting a
+  captured PID.
+  Rewrote `README.md` end to end for the OCR app: architecture diagram,
+  host prerequisites (verbatim from spec section 9), per-service setup
+  (Postgres, `api-node` incl. migrate, `ocr-service` incl. venv, `web`),
+  the full API reference for both services, and a troubleshooting section
+  (tesseract/poppler missing, `ocrService`/`ollama` unreachable, port
+  conflicts table, `db: false`/migration-can't-connect, a document stuck
+  at `uploaded`, a `failed` document).
+  Audited `.env.example` against every var actually read: grepped
+  `api-node/src/config/env.js`'s `process.env.*` reads (9 vars) and
+  `ocr-service/app/core/config.py`'s `Settings` fields (11 vars) —
+  **`.env.example` already had every one of them**, nothing missing,
+  nothing orphaned. `OCR_PORT` and ocr-service's own `RETRIEVE_TOP_K`
+  field are declared in `Settings` but never actually consulted anywhere
+  in `ocr-service`'s code (the real port comes from uvicorn's `--port`
+  flag; the real top-K read is `api-node`'s copy) — vestigial but
+  harmless, left alone since fixing unused-but-harmless config fields
+  wasn't this task's job. Added one clarifying comment noting
+  `RETRIEVE_TOP_K` is read independently by both services from the same
+  shared file. **Also deleted `api-node/.env.example`** — flagged as
+  debt back in T02 and T11's iteration notes (a leftover from the
+  pre-pivot `backend/` directory, carried along by T01's `git mv`), and
+  actively misleading: it listed the old broken `PORT=5001` and omitted
+  `DATABASE_URL`/`OCR_SERVICE_URL`/`STORAGE_DIR` entirely. A "final pass"
+  task felt like the right place to close out debt explicitly flagged as
+  unresolved three times over.
+- Verified, twice, by-the-book: `docker compose down -v && docker
+  compose up -d && (cd api-node && npm run migrate)`, then `bash
+  scripts/smoke.sh` -> all 5 assertions `PASS`, exit 0 (first pass caught
+  the PID-capture bug via a manual `lsof` check after; second pass, after
+  the fix, confirmed both processes were actually gone post-cleanup).
+  `cd web && npm run build` -> 56 modules, `dist/` produced, clean.
+  Cleaned up all test rows/files after each run.
+- Commit: f8d9d94
+- **All 22 tasks (T01-T22) are now checked off in BACKLOG.md.**
+  `bash scripts/smoke.sh` exits 0 from a clean database and
+  `cd web && npm run build` succeeds — PROJECT_SPEC section 11's
+  definition of done is met. The Document OCR App build is complete.

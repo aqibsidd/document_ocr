@@ -164,7 +164,7 @@ Rules for editing this file:
   panel on the detail page (document-scoped) and the search page (corpus-wide).
   Verify: `npm run build` passes; a search result click opens that document on that page; asking a question renders tokens progressively and then shows sources.
 
-- [ ] **T22 — Smoke test, README, final pass**
+- [x] **T22 — Smoke test, README, final pass**
   `scripts/smoke.sh` implementing PROJECT_SPEC §11 (exits non-zero on any
   failure, prints each assertion). Rewrite `README.md` for the OCR app:
   architecture diagram, all host prerequisites from §9, setup for all three
