@@ -1,14 +1,18 @@
-import "dotenv/config";
 import pg from "pg";
+import { env } from "../config/env.js";
 
 const { Pool } = pg;
 
-if (!process.env.DATABASE_URL) {
-  throw new Error("DATABASE_URL is not set. Copy .env.example to .env at the repo root and into api-node/.");
-}
-
 export const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
+  connectionString: env.databaseUrl,
+});
+
+// pg emits 'error' on the pool when an idle client's connection drops (e.g.
+// Postgres restarting or being stopped). Without a listener, Node treats
+// that as an unhandled error and crashes the whole process — exactly the
+// case /api/health needs to survive gracefully with db:false.
+pool.on("error", (err) => {
+  console.error("Postgres pool idle client error:", err.message);
 });
 
 export async function query(text, params) {
