@@ -8,8 +8,9 @@ __pycache__/
 .venv/
 venv/
 
-# Uploaded originals + rendered page images
-storage/*
+# Uploaded originals + rendered page images (includes fixtures, which are
+# regenerated from scripts/make-fixtures.py, not committed)
+storage/**
 !storage/**/
 !storage/**/.gitkeep
 backend/uploads/
