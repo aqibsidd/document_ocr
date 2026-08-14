@@ -22,7 +22,7 @@ Rules for editing this file:
   `.env.example` from PROJECT_SPEC §8. Update `web/vite.config.js` proxy target.
   Verify: `test -d api-node/src && test -d web/src && test -d ocr-service && ! test -e backend && docker compose config -q && grep -q OCR_SERVICE_URL .env.example`
 
-- [ ] **T02 — Postgres schema + migration runner**
+- [x] **T02 — Postgres schema + migration runner**
   `api-node/src/db/pool.js`, `migrate.js` (applies `migrations/*.sql` in
   filename order, tracked in a `schema_migrations` table, idempotent), and
   `migrations/001_init.sql` exactly as PROJECT_SPEC §4. Add `pg_trgm`. Add

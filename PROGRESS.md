@@ -103,3 +103,35 @@ At T01, `docker compose down` the old `rag-postgres` before bringing up
   `f=$(find . -maxdepth 1 -iname '<glob>')` first and use `"$f"` in place of
   the literal filename. This will come up again at T22 ("Confirm
   `.env.example` matches every var actually read").
+
+## Iteration 2 — T02 — done
+- Did: `api-node/src/db/pool.js` (thin `pg` Pool wrapper over
+  `DATABASE_URL`, loads `dotenv/config` itself so it works regardless of
+  which script imports it first). `api-node/src/db/migrate.js`: reads
+  `migrations/*.sql` sorted by filename, creates `schema_migrations` if
+  missing, runs each unapplied file inside `BEGIN/COMMIT` and records it,
+  skips already-applied files. `api-node/src/db/migrations/001_init.sql`
+  transcribed verbatim from PROJECT_SPEC section 4 (documents, pages,
+  extracted_fields, chunks, jobs; HNSW on `chunks.embedding`, GIN trgm on
+  `pages.ocr_text`). Added `npm run migrate`. Also rewrote `api-node/.env`
+  (previously had the old `raguser`/`ragdb` connection string from the RAG
+  app) to the new `ocruser`/`ocrdb` vars matching the root `.env.example` —
+  needed so `npm run migrate` could actually connect to the recreated
+  container. Left `api-node/.env.example` (a leftover from the pre-pivot
+  `backend/` directory, carried over by T01's `git mv`) untouched — it's
+  dead weight now that the canonical file lives at the repo root, but
+  removing it wasn't this task's job; noting it here in case it causes
+  confusion later.
+- Verified: `docker compose up -d && cd api-node && npm i && npm run
+  migrate && docker exec ocr-postgres psql -U ocruser -d ocrdb -c "\dt"` ->
+  lists `chunks`, `documents`, `extracted_fields`, `jobs`, `pages`,
+  `schema_migrations` (all 6). Re-running `npm run migrate` -> `skip
+  001_init.sql (already applied)` / `No pending migrations.` — idempotent,
+  exit 0, no schema changes.
+- Commit: e493fe3
+- Next: T03 — FastAPI service skeleton. This is the first task touching
+  `ocr-service/`, currently an empty directory (see Iteration 1's note — it
+  isn't git-tracked yet because it has no files; that resolves itself once
+  T03 adds `requirements.txt` etc.). Postgres is already up from this
+  iteration (`docker compose up -d` was run and left running) — no need to
+  bring it up again unless it was stopped.
