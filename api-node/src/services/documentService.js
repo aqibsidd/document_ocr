@@ -98,3 +98,25 @@ export async function getPageImagePath(documentId, pageNumber) {
   );
   return rows[0]?.image_path || null;
 }
+
+export async function updateField(documentId, fieldKey, { editedValue, isVerified }) {
+  const setClauses = ["updated_at = now()"];
+  const params = [documentId, fieldKey];
+
+  if (editedValue !== undefined) {
+    params.push(editedValue);
+    setClauses.push(`edited_value = $${params.length}`);
+  }
+  if (isVerified !== undefined) {
+    params.push(isVerified);
+    setClauses.push(`is_verified = $${params.length}`);
+  }
+
+  const { rows } = await pool.query(
+    `UPDATE extracted_fields SET ${setClauses.join(", ")}
+     WHERE document_id = $1 AND field_key = $2
+     RETURNING *`,
+    params
+  );
+  return rows[0] || null;
+}
