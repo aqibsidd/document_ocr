@@ -146,7 +146,7 @@ Rules for editing this file:
   API if not already done, deleting `storage/` files on delete.
   Verify: `npm run build` passes; delete removes the row and the files under `storage/originals/<id>` and `storage/pages/<id>`; reprocess returns the document to `processing` then `ready`.
 
-- [ ] **T19 — Document detail: page viewer + text pane**
+- [x] **T19 — Document detail: page viewer + text pane**
   `PageViewer.jsx` (page image, prev/next, page N of M, zoom fit/100%) beside
   `TextPane.jsx` (that page's OCR text, confidence badge, copy button).
   Verify: `npm run build` passes; for the 2-page contract both pages render their own image and matching text, and the confidence badge shows the stored value.

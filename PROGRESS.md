@@ -821,3 +821,44 @@ At T01, `docker compose down` the old `rag-postgres` before bringing up
   directly but `page_number` + `getPageImageUrl(id, n)` is). Use the T05
   fixtures' 2-page contract to verify both pages render distinct
   image+text+confidence.
+
+## Iteration 19 — T19 — done
+- Did: `PageViewer.jsx` (prev/next disabled at the bounds, `key={pageNumber}`
+  on the `<img>` so it remounts cleanly on navigation rather than showing
+  a stale frame, `zoom-fit`/`zoom-100` classes toggled via a small local
+  `zoom` state). `TextPane.jsx` (confidence badge tiered
+  high>=80/mid>=50/low, rounds `ocr_confidence`; `navigator.clipboard`
+  copy button with a 1.5s "Copied!" confirmation, silently no-ops if the
+  Clipboard API is unavailable rather than throwing). Rewrote
+  `DocumentDetailPage.jsx`: fetches `GET /api/documents/:id` on mount,
+  tracks `pageNumber` state, derives the current page via
+  `pages.find(p => p.page_number === pageNumber)` and passes it to
+  `TextPane` while `PageViewer` gets `documentId` + `pageNumber` directly
+  for its own image URL.
+- Verified: `npm run build` -> 53 modules, `dist/` produced, clean.
+  Uploaded `sample-contract.pdf`, waited for `ocr_done` (pages exist by
+  then, no need to wait through extract/embed for this task).
+  `GET /api/documents/:id` -> `page_count: 2`, page 1 confidence 91.6,
+  page 2 confidence 95.2 (distinct real values, not placeholders) — and
+  each page's `ocr_text` contains **only its own** T05 marker string
+  (`page 1: marker1=True marker2=False`, `page 2: marker1=False
+  marker2=True`), confirming `pages.find` would show genuinely different
+  text per page rather than accidentally the same content twice. Hit
+  both `getPageImageUrl(id, n)` endpoints directly -> both
+  `content-type: image/png`, distinct byte sizes (1,125,220 vs
+  1,147,760) confirming two real, different images. Same caveat as
+  T17/T18: this proves the data + component logic is correct; it doesn't
+  prove the literal Prev/Next button click or zoom toggle DOM interaction
+  (no browser automation available this session). Cleaned up test
+  rows/files, killed both background processes.
+- Commit: 9625b99
+- Next: T20 — Field review panel. `FieldEditor.jsx`: every
+  `extracted_fields` row as an editable row (confidence indicator,
+  verify toggle, save via the already-built `PATCH
+  /api/documents/:id/fields/:key` from T12), dirty-state tracking,
+  "unfound" styling for `value: null` fields, save-all action. Slots into
+  `DocumentDetailPage` alongside the T19 page viewer/text pane — probably
+  as a third column or a tab, a layout decision to make. Verify explicitly
+  checks persistence **across a page reload**, so this is one of the few
+  UI verifications that's naturally checkable via plain HTTP (PATCH, then
+  a fresh GET) without needing real browser reload semantics at all.
