@@ -67,7 +67,7 @@ Rules for editing this file:
   `page-0001.png`… into `outDir`, returning 1-based page numbers in order.
   Verify: `curl -s -X POST localhost:8000/pdf/split -H 'content-type: application/json' -d '{"pdfPath":"<abs>/storage/fixtures/sample-contract.pdf","outDir":"/tmp/split-test"}'` returns 2 pages and both PNGs exist on disk.
 
-- [ ] **T08 — FastAPI `POST /ocr/page`**
+- [x] **T08 — FastAPI `POST /ocr/page`**
   `services/ocr_engine.py`: engine interface + Tesseract implementation,
   preprocessing per spec §6, confidence = mean word conf excluding `-1`.
   Verify: `curl -s -X POST localhost:8000/ocr/page -H 'content-type: application/json' -d '{"imagePath":"<abs>/storage/fixtures/sample-invoice.png"}'` returns text containing `INV-2026-0042`, a `confidence` between 1 and 100, and a `wordCount` > 5.

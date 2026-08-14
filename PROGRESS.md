@@ -327,3 +327,35 @@ At T01, `docker compose down` the old `rag-postgres` before bringing up
   1700x2200 so upscaling won't trigger for it, but the code should still
   handle a genuinely small input correctly. ocr-service isn't running
   right now (killed after this iteration's verification).
+
+## Iteration 8 — T08 — done
+- Did: `app/services/ocr_engine.py`: `OcrEngine` ABC +
+  `TesseractEngine.ocr_image()` (preprocess: grayscale ->
+  `ImageOps.autocontrast` -> upscale to >=1500px long edge via
+  `Image.LANCZOS` if smaller; `image_to_string` for text;
+  `image_to_data(..., output_type=Output.DICT)` for confidence, averaging
+  `conf` values >= 0 and skipping the `-1` non-text-region entries per
+  spec; word count from non-empty `text` entries in the same data dict).
+  A small `_ENGINES` registry keyed by `settings.ocr_engine` so swapping
+  engines later doesn't touch `routes/ocr.py`. `app/schemas/ocr.py`
+  (camelCase `imagePath`/`wordCount` on the wire, same alias pattern as
+  T07). Wired `POST /ocr/page`, registered in `main.py`.
+- Verified: backgrounded uvicorn, POST against
+  `storage/fixtures/sample-invoice.png` (absolute path, no `lang`/
+  `preprocess` override so both default) -> `confidence: 95.33`,
+  `wordCount: 64`, and the returned `text` contains `INV-2026-0042`
+  verbatim along with the rest of the invoice body. Killed the background
+  process before committing.
+- Commit: 4e97c96
+- Next: T09 — OCR job worker end-to-end. This is a bigger task:
+  `services/jobQueue.js` (claim with `FOR UPDATE SKIP LOCKED`), `worker.js`
+  running the full `ocr` stage (split PDFs via ocr-service, OCR each page,
+  insert `pages` rows, `page_count`, `status='ocr_done'`), plus
+  `GET /api/jobs`, `GET /api/jobs/:id`, `GET /api/documents/:id/text`,
+  `GET /api/documents/:id/pages/:n/image`. Needs **both** api-node and
+  ocr-service running together, plus Postgres. Use the T05 marker strings
+  for the contract PDF's two pages when checking `.../text` contains both
+  pages' known strings. Remember: uploaded PDFs land in
+  `storage/originals/<docId>/<name>` (T06) — worker needs to write split
+  page images to `storage/pages/<docId>/page-NNNN.png` per the spec's
+  folder layout, not wherever ocr-service defaults to.
