@@ -53,7 +53,7 @@ Rules for editing this file:
   `Verify:` step depends on these, so they must be reproducible from scratch.
   Verify: `rm -rf storage/fixtures && python3 scripts/make-fixtures.py && test -f storage/fixtures/sample-invoice.png && test -f storage/fixtures/sample-contract.pdf`
 
-- [ ] **T06 — Upload endpoint**
+- [x] **T06 — Upload endpoint**
   `middleware/upload.js` (multer, 25 MB cap, MIME allowlist from spec §5),
   `services/storageService.js` (saves to `storage/originals/<docId>/<name>`),
   `services/documentService.js`, `routes/documents.js`. `POST /api/documents`

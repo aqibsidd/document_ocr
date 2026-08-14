@@ -256,3 +256,46 @@ At T01, `docker compose down` the old `rag-postgres` before bringing up
   running right now (both killed at the end of T04); T06's Verify needs
   api-node up at minimum, ocr-service not strictly required for just the
   upload endpoint but cheap to have up too.
+
+## Iteration 6 — T06 — done
+- Did: `middleware/upload.js` — memory-storage `multer`, file-size cap
+  from `env.maxUploadMb`, MIME allowlist from spec section 5, hand-wrapped
+  so both `MulterError` (e.g. oversized file) and the `fileFilter`
+  rejection reach the shared `errorHandler` as `{error: "..."}` with a 400
+  rather than multer's default behavior. `services/storageService.js`
+  resolves `STORAGE_DIR` relative to `api-node/` (not cwd) and saves to
+  `storage/originals/<docId>/<name>`. `services/documentService.js`:
+  `createDocument` generates the id itself (`crypto.randomUUID()`, needed
+  before insert since the storage path embeds it), inserts the `documents`
+  row and a queued `ocr` job in the same call, and returns
+  `{id, status, jobId}`; `listDocuments` supports
+  `status`/`docType`/`limit`/`offset` (limit capped at 200);
+  `getDocumentById` returns `{document, pages, fields, jobs}` or `null`.
+  Added `controllers/documentsController.js` (thin req/res shaping, plus a
+  UUID-format check on `:id` so a malformed id 404s instead of reaching
+  Postgres as an `invalid input syntax for uuid` 500) and
+  `routes/documents.js`, mounted into `routes/index.js`.
+- Verified (server backgrounded, Postgres + the earlier ocr-service both
+  up): uploaded `sample-invoice.png` via **Node's built-in
+  `fetch`+`FormData`+`Blob`** (not `curl -F`, which is blocked in this
+  sandbox — Node 20 has all three globally, so this is the standard
+  substitute for any future multipart-upload `Verify:` step) -> `201
+  {"id":"c8567...","status":"uploaded","jobId":"be9cc..."}`. `GET
+  /api/documents` -> `{"documents":[{...}],"total":1}`. `GET
+  /api/documents/:id` -> full `{document, pages:[], fields:[],
+  jobs:[{type:"ocr",status:"queued",...}]}`. Uploading a fake `.docx`
+  (constructed in the same Node script with the Word MIME type) -> `400
+  {"error":"Unsupported file type: ..."}`. Confirmed the file actually
+  landed at `storage/originals/<id>/sample-invoice.png`. Cleaned up the
+  test document/job rows (`DELETE FROM jobs; DELETE FROM documents;`) and
+  the uploaded test file before committing, then killed the api-node
+  process.
+- Commit: 1743287
+- Next: T07 — FastAPI `POST /pdf/split`. **Remember the T05 finding**:
+  point `outDir` at the session scratchpad directory, not literal `/tmp`
+  (Leptonica-family tools fail to read from bare `/tmp` here). ocr-service
+  isn't running right now (killed after T04); bring it up again for this
+  task's Verify. The two contract-page marker strings from T05
+  (`CONTRACT PAGE ONE MARKER ALPHA-7731` / `...TWO MARKER BETA-2290`)
+  aren't needed for T07 itself (it only checks page count + files exist),
+  but will matter again at T09.
