@@ -624,3 +624,55 @@ At T01, `docker compose down` the old `rag-postgres` before bringing up
   note on this exact failure mode). Reuse `searchService.semanticSearch`
   (or a similar direct chunk-retrieval query) for the retrieval leg rather
   than building a new one from scratch. `RETRIEVE_TOP_K=6` from env.
+
+## Iteration 15 — T15 — done
+- Did: `ocr-service/app/api/routes/ask.py`: `POST /ask` builds a prompt
+  from `contextChunks` (+ last 6 `history` turns if given) with the same
+  "this IS real content you have full access to" framing as `chains.py`,
+  and streams via `ChatOllama.astream()` — emits **only**
+  `{"type":"token",...}` frames, deliberately no `sources`/`done` of its
+  own, since Node owns assembling the full SSE contract from spec section
+  5. `app/schemas/ask.py` for the request shape.
+  api-node: added `RETRIEVE_TOP_K` to `config/env.js` (default 6, wasn't
+  read anywhere yet). `searchService.retrieveChunks(query,
+  {documentId?, topK?})` runs the actual pgvector query (optionally
+  scoped to one document) and reuses T14's `MIN_SEMANTIC_SCORE` cutoff —
+  same reasoning as T14: without a threshold, an unrelated question would
+  still "successfully" retrieve the nearest chunks pgvector has, however
+  irrelevant. `ocrClient.askStream()` returns the raw `fetch` `Response`
+  (not parsed JSON like the other wrappers) so its body can be forwarded
+  frame-by-frame. `controllers/askController.js`: validates
+  `question`/document-id shape as normal JSON 400/404 *before* switching
+  to SSE headers (can't send a JSON error after `flushHeaders()`); once
+  streaming, zero retrieved chunks short-circuits to a single fixed token
+  event + empty `sources` + `done` **without ever calling the LLM**;
+  otherwise proxies ocr-service's token frames through unchanged via
+  `res.write()` on each parsed `\n\n`-delimited SSE frame, then appends
+  `sources` (built from the retrieved chunks, snippet truncated to 200
+  chars) and `done` once the upstream stream ends.
+- Verified: sanity-tested FastAPI's `/ask` in isolation first (context
+  chunk containing `TOTAL 1,284.50`, question "What is the invoice
+  total?") -> 11 token events, answer "The invoice total is $1,284.50."
+  Then full stack: uploaded the invoice, waited for `status: "ready"`,
+  `POST /api/documents/:id/ask` with the same question -> event sequence
+  exactly `[token×11, sources, done]`, concatenated answer contains
+  `1,284.50` verbatim, one source with `similarity: 0.613`. Then the
+  no-hallucination path: an unrelated question ("airspeed velocity of an
+  unladen swallow") against the same document -> `[token, sources,
+  done]`, the single token is exactly "There's nothing in the corpus that
+  covers this question.", `sources: []` — confirmed via the retrieval
+  threshold rejecting it (no LLM call happened at all for this case).
+  Also smoke-tested `POST /api/ask` (corpus-wide) with "Who is the vendor
+  on the invoice?" -> "ACME SUPPLIES LTD." Cleaned up all five tables and
+  generated files, killed both background processes.
+- Commit: ac41a44
+- Next: T16 — Web shell. First Phase 4 (React UI) task — Phase 3
+  (search/ask, T13-T15) is now fully done, so every backend endpoint the
+  UI needs already exists and is verified. Add `react-router-dom`,
+  `App.jsx` with the four routes, `Layout.jsx`, `api/client.js` (the ONLY
+  file in `web/` that knows API paths, matching `ocrClient.js`'s pattern
+  on the backend side), `styles/index.css`. Delete the old RAG chat UI
+  from `App.jsx` — `web/src/App.jsx` still has the pre-pivot chat
+  interface untouched since T01 (T01 only renamed `frontend/` to `web/`,
+  never touched its contents). Verify is just `npm run build`, no running
+  services needed for this one.

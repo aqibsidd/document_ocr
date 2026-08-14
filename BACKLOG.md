@@ -115,7 +115,7 @@ Rules for editing this file:
   highlighted by offset, plus `matchType`.
   Verify: `curl -s 'localhost:5051/api/search?q=ACME%20SUPPLIES&mode=hybrid'` returns the invoice document; `mode=keyword` and `mode=semantic` both return results; an absurd query returns `{"results":[]}` not an error.
 
-- [ ] **T15 — Ask endpoints (SSE)**
+- [x] **T15 — Ask endpoints (SSE)**
   FastAPI `POST /ask` streaming tokens. Node `POST /api/documents/:id/ask`
   (retrieve top-K within that document) and `POST /api/ask` (whole corpus),
   both re-emitting the SSE shape from spec §5 with a `sources` event. Zero
