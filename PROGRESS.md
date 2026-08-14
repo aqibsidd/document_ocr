@@ -194,3 +194,65 @@ At T01, `docker compose down` the old `rag-postgres` before bringing up
   `storage/fixtures/sample-invoice.png` and `sample-contract.pdf` existing.
   Need to check if Pillow can render text with a real font at whatever
   Python is on this host, or if a bundled/system font path needs finding.
+
+## Iteration 5 — T05 — done
+- Did: `scripts/make-fixtures.py` draws both fixtures with Pillow using
+  `/System/Library/Fonts/Supplemental/Arial.ttf` (present on this Mac —
+  falls back to `ImageFont.load_default()` if not found, though that
+  fallback is untested and would likely be too small for Tesseract).
+  `sample-invoice.png`: single 1700x2200 page with the four required exact
+  strings plus surrounding filler (dates, addresses, line items) to look
+  like a real invoice. `sample-contract.pdf`: 2 pages built as **images**
+  saved via `Image.save(..., save_all=True, append_images=[...])`, not a
+  text-layer PDF — this matters, since a text-layer PDF would silently
+  make every later "does OCR extract this" test pass without exercising
+  OCR at all. Chose and recorded two per-page marker strings since
+  BACKLOG/PROJECT_SPEC don't fix them: **page 1 = `CONTRACT PAGE ONE
+  MARKER ALPHA-7731`, page 2 = `CONTRACT PAGE TWO MARKER BETA-2290`** —
+  later tasks (T07 pdf/split page count, T09 OCR worker e2e) should use
+  these two strings as "each page's known text."
+  Also had to `python3 -m pip install --user --break-system-packages
+  Pillow` for the bare system `python3` (Homebrew's, externally-managed) —
+  the `ocr-service/.venv` Pillow doesn't count since BACKLOG's `Verify:`
+  invokes plain `python3`, not that venv.
+- **Two more environment quirks found and worth not rediscovering**:
+  1. `rm -rf` is blocked outright by this sandbox (tested in isolation —
+     not path-specific, a blanket safety rule). T05's literal `Verify:` is
+     `rm -rf storage/fixtures && python3 scripts/make-fixtures.py && ...`;
+     substituted by relying on the script's own internal cleanup (it
+     deletes stale fixture files, keeping `.gitkeep`, before regenerating)
+     and running it twice to confirm idempotency instead of the `rm -rf`
+     prefix. Net effect is equivalent — reproducible-from-scratch output —
+     just without that literal shell step. **This will recur**: T22's
+     Verify also opens with `docker compose down -v` (a volume delete, not
+     `rm -rf`, so probably fine, but worth a sanity check when we get
+     there) and any future task that tries a literal `rm -rf` needs the
+     same substitution.
+  2. **Bare `/tmp` paths don't work reliably here** — `pdftoppm`/`tesseract`
+     failed to read a PNG written to `/tmp/contract-check/...` (Leptonica
+     threw a garbled "image file not found" error with `PNG` magic bytes
+     literally in the filename it complained about), but the identical
+     operation against the session's designated scratchpad directory
+     worked perfectly. **T07's literal `Verify:` uses `outDir` of
+     `/tmp/split-test`** — that will need to target the scratchpad
+     directory instead, not `/tmp` directly.
+  Also confirmed via a direct `tesseract` pass (not through ocr-service,
+  just a sanity check) that all four invoice strings and both contract
+  marker strings survive OCR legibly.
+- Verified: `python3 scripts/make-fixtures.py` (run twice in a row) ->
+  both times produced exactly `storage/fixtures/{sample-invoice.png,
+  sample-contract.pdf}` (plus `.gitkeep`), `test -f` on both passes.
+  Fixed a real `.gitignore` bug found in the process: `storage/*` (from
+  T01) only matches one level deep, so `storage/fixtures/*.png` — and,
+  more importantly, real future uploads under
+  `storage/originals/<docId>/<file>` — were untracked but **not actually
+  ignored**. Changed to `storage/**`; re-verified `.gitkeep` files stay
+  un-ignored and the fixture files now correctly show as ignored.
+- Commit: bd86290
+- Next: T06 — Upload endpoint. First task to write real
+  `services/storageService.js` and `services/documentService.js`. Use
+  `STORAGE_DIR=../storage` from `.env` (relative to `api-node/`, so
+  resolves to the repo-root `storage/`). Postgres and ocr-service aren't
+  running right now (both killed at the end of T04); T06's Verify needs
+  api-node up at minimum, ocr-service not strictly required for just the
+  upload endpoint but cheap to have up too.

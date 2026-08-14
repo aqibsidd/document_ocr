@@ -45,7 +45,7 @@ Rules for editing this file:
 
 ## Phase 1 — Ingest and OCR
 
-- [ ] **T05 — Test fixtures**
+- [x] **T05 — Test fixtures**
   `scripts/make-fixtures.py` renders, with Pillow, a realistic 1-page invoice
   PNG containing the exact strings `INVOICE`, `INV-2026-0042`, `ACME SUPPLIES LTD`
   and `TOTAL 1,284.50`, plus a 2-page PDF (`sample-contract.pdf`) with known
