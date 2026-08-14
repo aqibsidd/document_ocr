@@ -50,6 +50,14 @@ export async function getDocumentText(id) {
   return request(`/documents/${id}/text`);
 }
 
+export async function reprocessDocument(id) {
+  return request(`/documents/${id}/reprocess`, { method: "POST" });
+}
+
+export async function deleteDocument(id) {
+  return request(`/documents/${id}`, { method: "DELETE" });
+}
+
 export function getPageImageUrl(id, pageNumber) {
   return `${API_BASE}/documents/${id}/pages/${pageNumber}/image`;
 }

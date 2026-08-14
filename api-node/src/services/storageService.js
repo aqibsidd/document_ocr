@@ -16,3 +16,8 @@ export async function saveOriginal(docId, originalName, buffer) {
   await fs.writeFile(filePath, buffer);
   return filePath;
 }
+
+export async function removeDocumentFiles(docId) {
+  await fs.rm(path.join(STORAGE_ROOT, "originals", docId), { recursive: true, force: true });
+  await fs.rm(path.join(STORAGE_ROOT, "pages", docId), { recursive: true, force: true });
+}

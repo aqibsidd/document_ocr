@@ -265,3 +265,40 @@ th {
   font-size: 13px;
   color: var(--text-muted);
 }
+
+/* --- Status badge + documents table (T18) --- */
+
+.status-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  text-transform: capitalize;
+}
+.status-badge-ready {
+  color: var(--success);
+  border-color: var(--success);
+}
+.status-badge-failed {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+.status-badge-processing,
+.status-badge-ocr_done,
+.status-badge-extracted {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.status-badge-uploaded {
+  color: var(--warning);
+  border-color: var(--warning);
+}
+
+.actions-cell {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}

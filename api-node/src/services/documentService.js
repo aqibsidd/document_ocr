@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { pool } from "../db/pool.js";
-import { saveOriginal } from "./storageService.js";
+import { saveOriginal, removeDocumentFiles } from "./storageService.js";
+import * as jobQueue from "./jobQueue.js";
 
 export async function createDocument({ originalName, mimeType, sizeBytes, buffer }) {
   const id = randomUUID();
@@ -119,4 +120,33 @@ export async function updateField(documentId, fieldKey, { editedValue, isVerifie
     params
   );
   return rows[0] || null;
+}
+
+// Requeues the pipeline from the ocr stage. Clears `chunks` first — unlike
+// `pages`/`extracted_fields`, chunks has no per-document upsert key, so a
+// second embed run would otherwise just accumulate duplicate rows next to
+// the old ones instead of replacing them.
+export async function reprocessDocument(id) {
+  const { rows } = await pool.query("SELECT id FROM documents WHERE id = $1", [id]);
+  if (rows.length === 0) return null;
+
+  await pool.query("DELETE FROM chunks WHERE document_id = $1", [id]);
+  await pool.query(
+    `UPDATE documents SET status = 'processing', error = NULL, updated_at = now() WHERE id = $1`,
+    [id]
+  );
+
+  const jobId = await jobQueue.createJob(id, "ocr");
+  return { jobId };
+}
+
+export async function deleteDocument(id) {
+  const { rows } = await pool.query("DELETE FROM documents WHERE id = $1 RETURNING id", [id]);
+  if (rows.length === 0) return false;
+
+  // documents' FK to pages/extracted_fields/chunks/jobs is ON DELETE
+  // CASCADE, so the row delete already cleaned up the DB side; only the
+  // files on disk are left to remove.
+  await removeDocumentFiles(id);
+  return true;
 }

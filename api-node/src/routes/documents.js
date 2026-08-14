@@ -9,5 +9,7 @@ router.get("/documents", documentsController.listDocuments);
 router.get("/documents/:id", documentsController.getDocument);
 router.get("/documents/:id/text", documentsController.getDocumentText);
 router.get("/documents/:id/pages/:n/image", documentsController.getPageImage);
+router.post("/documents/:id/reprocess", documentsController.reprocessDocument);
+router.delete("/documents/:id", documentsController.deleteDocument);
 
 export default router;

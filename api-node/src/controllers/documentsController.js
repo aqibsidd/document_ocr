@@ -75,3 +75,33 @@ export async function getPageImage(req, res, next) {
     next(err);
   }
 }
+
+export async function reprocessDocument(req, res, next) {
+  try {
+    if (!UUID_RE.test(req.params.id)) {
+      return res.status(404).json({ error: "document not found" });
+    }
+    const result = await documentService.reprocessDocument(req.params.id);
+    if (!result) {
+      return res.status(404).json({ error: "document not found" });
+    }
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function deleteDocument(req, res, next) {
+  try {
+    if (!UUID_RE.test(req.params.id)) {
+      return res.status(404).json({ error: "document not found" });
+    }
+    const deleted = await documentService.deleteDocument(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ error: "document not found" });
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+}
