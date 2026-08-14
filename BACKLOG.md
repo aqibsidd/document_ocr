@@ -125,7 +125,7 @@ Rules for editing this file:
 
 ## Phase 4 — React UI
 
-- [ ] **T16 — Web shell**
+- [x] **T16 — Web shell**
   Add `react-router-dom`. `App.jsx` with routes `/` `/documents` `/documents/:id`
   `/search`, `components/Layout.jsx` (sidebar nav + header),
   `api/client.js` (all fetch wrappers, one error convention),

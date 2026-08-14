@@ -676,3 +676,40 @@ At T01, `docker compose down` the old `rag-postgres` before bringing up
   interface untouched since T01 (T01 only renamed `frontend/` to `web/`,
   never touched its contents). Verify is just `npm run build`, no running
   services needed for this one.
+
+## Iteration 16 — T16 — done
+- Did: `npm install react-router-dom` (let npm resolve the version rather
+  than hand-picking one — landed on ^7.18.2). Rewrote
+  `App.jsx` from scratch: `BrowserRouter` + `Routes` for `/`,
+  `/documents`, `/documents/:id`, `/search`, wrapped in the new
+  `components/Layout.jsx` (sidebar nav via `NavLink` + header). Added
+  `api/client.js`: a single `request()` helper is the one error
+  convention (throws `Error` with the server's `{error}` message on any
+  non-2xx response, JSON-decodes 2xx bodies automatically), backing thin
+  wrappers for every endpoint that exists today — documents (upload via
+  `FormData`, list, get, text, page-image URL builder), jobs, field PATCH,
+  search, health. Deliberately left out `ask` (needs SSE-stream handling,
+  T21's `useAskStream.js` job) and `reprocess`/`delete` (don't exist
+  server-side yet — T18 adds both sides together). Moved the stylesheet
+  to `styles/index.css` per the target folder layout (deleted the old
+  `src/index.css`, updated `main.jsx`'s import) and rewrote it as a dark
+  theme with CSS custom properties (`--bg`, `--accent`, etc.), zero UI
+  framework — sidebar/header/card/button/table primitives other pages
+  will build on. Added four minimal placeholder pages
+  (Upload/Documents/DocumentDetail/Search), each explicitly commented as
+  the scaffold T17-T21 replace, so routing has something to render.
+  Updated `index.html`'s title away from "Local RAG Chat".
+- Verified: `npm i && npm run build` -> `45 modules transformed`, `dist/`
+  produced (`index.html`, one CSS asset, one JS asset ~181KB/59KB
+  gzipped), zero errors or warnings about missing modules. Confirmed
+  `web/dist/` stays gitignored (`git check-ignore` matched the existing
+  `dist/` rule from T01/.gitignore) before staging.
+- Commit: 2bb43e3
+- Next: T17 — Upload page. First task needing a **real browser**, not
+  just `npm run build` — its Verify explicitly says "with all services
+  up, dragging sample-invoice.png in the browser reaches ready and the
+  document detail link works." Needs `Dropzone.jsx`, upload progress, and
+  `hooks/useJobPolling.js` polling `GET /api/jobs?documentId=` (already
+  built and verified in T09) until `ready`. Client-side MIME/size
+  validation should mirror `middleware/upload.js`'s allowlist
+  (`ALLOWED_MIME_TYPES`) and `MAX_UPLOAD_MB` exactly, not drift from it.
