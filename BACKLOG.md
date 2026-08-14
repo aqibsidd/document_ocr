@@ -89,7 +89,7 @@ Rules for editing this file:
   `value: null, confidence: 0`.
   Verify: `curl -s -X POST localhost:8000/extract/fields -H 'content-type: application/json' -d '{"text":"<the OCR text of sample-invoice>"}'` returns `docType:"invoice"` and a field with key `invoice_number` whose value contains `INV-2026-0042`.
 
-- [ ] **T11 — Extract stage in the worker**
+- [x] **T11 — Extract stage in the worker**
   Chain `extract` after `ocr`: upsert `extracted_fields`
   (`ON CONFLICT (document_id, field_key)`), set `documents.doc_type` and
   `status='extracted'`, queue `embed`.

@@ -461,3 +461,29 @@ At T01, `docker compose down` the old `rag-postgres` before bringing up
   existing `splitPdf`/`ocrPage`. Both api-node and ocr-service need to be
   up together, plus Postgres; expect the same ~20s-per-document LLM
   latency found in this iteration.
+
+## Iteration 11 — T11 — done
+- Did: Added `ocrClient.extractFields(text, docType?)` (120s timeout,
+  generous for the LLM). `worker.js`: `runOcrStage` now ends with
+  `jobQueue.createJob(document.id, "extract")` instead of stopping at
+  `ocr_done`. New `runExtractStage`: concatenates all pages' `ocr_text` in
+  page order, calls `extractFields`, upserts every returned field into
+  `extracted_fields` (`ON CONFLICT (document_id, field_key) DO UPDATE`),
+  sets `documents.doc_type` + `status='extracted'`, then queues an
+  `embed` job. `embed` has no `STAGE_HANDLERS` entry yet (T13 adds it) —
+  confirmed it just sits `queued` harmlessly, `processOnce` only claims
+  types it has a handler for.
+- Verified end-to-end (Postgres + ocr-service + api-node/worker all up):
+  uploaded `sample-invoice.png`, polled jobs -> `ocr succeeded` ->
+  `extract succeeded` (~ two 3s polls, so well under the ~20s LLM budget
+  from T10) -> `embed queued`. `GET /api/documents/:id` ->
+  `doc_type: "invoice"`, `status: "extracted"`, all 10 invoice fields
+  present with real values and confidence 1.0 (including
+  `invoice_number: "INV-2026-0042"`). Cleaned up test rows across all
+  four tables and generated files, killed both background processes.
+- Commit: 3de48f1
+- Next: T12 — Field review endpoint. Pure CRUD, no LLM/OCR services
+  needed for its own Verify — just api-node + Postgres. `PATCH
+  /api/documents/:id/fields/:key` needs a document with fields already
+  populated to test against meaningfully (upload + wait for extract, or
+  insert a row directly). 404 on unknown key, 400 on empty body.
