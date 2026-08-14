@@ -151,7 +151,7 @@ Rules for editing this file:
   `TextPane.jsx` (that page's OCR text, confidence badge, copy button).
   Verify: `npm run build` passes; for the 2-page contract both pages render their own image and matching text, and the confidence badge shows the stored value.
 
-- [ ] **T20 — Field review panel**
+- [x] **T20 — Field review panel**
   `FieldEditor.jsx`: every extracted field as an editable row with confidence
   indicator, verify toggle, save via PATCH, dirty-state tracking, "unfound"
   styling for null values, and a save-all action.

@@ -862,3 +862,44 @@ At T01, `docker compose down` the old `rag-postgres` before bringing up
   checks persistence **across a page reload**, so this is one of the few
   UI verifications that's naturally checkable via plain HTTP (PATCH, then
   a fresh GET) without needing real browser reload semantics at all.
+
+## Iteration 20 — T20 — done
+- Did: `FieldEditor.jsx` — a row per extracted field, effective display
+  value is `edited_value ?? field_value ?? ""`; dirty-tracking compares
+  the live input/checkbox state against that same last-saved pair (not
+  against the always-immutable `field_value`), so a row only shows dirty
+  when it actually differs from what the server last returned. "Unfound"
+  styling keys off `!row.value` (the *currently effective* value, not
+  just the original `field_value`) — a field the LLM missed but the user
+  has since typed a correction into no longer shows the "not found"
+  treatment, which seemed like the more useful reading of the spec's
+  "unfound styling for null values." Confidence badge reuses the same
+  high/mid/low tiering as `TextPane`, scaled from the 0-1 LLM-confidence
+  convention set in T10. Save-all iterates dirty rows sequentially
+  through the same per-row save path. Added as a full-width card below
+  `DocumentDetailPage`'s page-viewer/text-pane row, not a third column —
+  a field table needs more horizontal room than a column would leave.
+- Verified: `npm run build` -> 54 modules, `dist/` produced, clean.
+  Persistence check (this task's Verify is naturally an HTTP-level one —
+  "across a page reload" just means "the server has it," no browser
+  needed): uploaded the invoice, waited for `extracted`, PATCHed
+  `vendor_name` with an edited value + `isVerified: true` — same request
+  shape `FieldEditor.saveRow` sends. Then did a **separate, fresh**
+  `GET /api/documents/:id` (exactly what remounting the page and
+  refetching would do) -> `edited_value: "ACME SUPPLIES LTD (corrected)"`,
+  `is_verified: true`, both intact. Confirms `buildRows()` would
+  correctly reconstruct the edited value and checked toggle from a cold
+  load, not just from in-memory state that happened to survive a save.
+  Cleaned up test rows/files, killed both background processes.
+- Commit: 02b07cf
+- Next: T21 — Search page + ask panel. Last Phase 4 task.
+  `SearchPage.jsx` (mode switch hybrid/keyword/semantic, result cards
+  linking to the exact page — both endpoints already built and verified
+  in T14) + `AskPanel.jsx`/`useAskStream.js` consuming T15's SSE
+  endpoints. This is the first frontend task touching a **streaming**
+  response — `api/client.js` deliberately left `ask` out back in T16
+  specifically for this task; needs a `fetch` + `ReadableStream` reader
+  in the browser (same pattern already proven server-side in
+  `askController.js`), not `EventSource` (POST body required). Mount the
+  ask panel on both the detail page (document-scoped) and the search
+  page (corpus-wide) per spec.
