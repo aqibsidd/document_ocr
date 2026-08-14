@@ -53,3 +53,24 @@ export async function ocrPage(imagePath) {
   }
   return data; // { text, confidence, wordCount }
 }
+
+// LLM calls (classify + extract) can take ~20s+ on the local 3B model;
+// give this a generous timeout.
+export async function extractFields(text, docType) {
+  const body = { text };
+  if (docType) body.docType = docType;
+
+  const { ok, status, data } = await requestJson(
+    "/extract/fields",
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    },
+    120000
+  );
+  if (!ok) {
+    throw new Error(`ocr-service /extract/fields failed (${status}): ${JSON.stringify(data)}`);
+  }
+  return data; // { docType, fields: [{ key, value, confidence, sourcePage }] }
+}

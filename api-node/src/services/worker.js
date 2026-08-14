@@ -75,10 +75,54 @@ async function runOcrStage(job) {
     page_count: pageImagePaths.length,
     status: "ocr_done",
   });
+
+  await jobQueue.createJob(document.id, "extract");
+}
+
+async function getConcatenatedText(documentId) {
+  const { rows } = await pool.query(
+    "SELECT ocr_text FROM pages WHERE document_id = $1 ORDER BY page_number",
+    [documentId]
+  );
+  return rows.map((r) => r.ocr_text || "").join("\n\n");
+}
+
+// The extract stage: classify + extract fields via ocr-service's LLM
+// endpoint, upsert into extracted_fields, move the document to
+// doc_type + status='extracted', then queue the embed stage.
+async function runExtractStage(job) {
+  const document = await getDocument(job.document_id);
+  if (!document) {
+    throw new Error(`Document ${job.document_id} not found`);
+  }
+
+  const text = await getConcatenatedText(document.id);
+  const result = await ocrClient.extractFields(text);
+
+  for (const field of result.fields) {
+    await pool.query(
+      `INSERT INTO extracted_fields (document_id, field_key, field_value, confidence, source_page)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (document_id, field_key) DO UPDATE
+         SET field_value = EXCLUDED.field_value,
+             confidence = EXCLUDED.confidence,
+             source_page = EXCLUDED.source_page,
+             updated_at = now()`,
+      [document.id, field.key, field.value, field.confidence, field.sourcePage]
+    );
+  }
+
+  await setDocumentFields(document.id, {
+    doc_type: result.docType,
+    status: "extracted",
+  });
+
+  await jobQueue.createJob(document.id, "embed");
 }
 
 const STAGE_HANDLERS = {
   ocr: runOcrStage,
+  extract: runExtractStage,
 };
 
 async function processOnce() {
