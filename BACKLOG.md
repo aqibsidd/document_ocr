@@ -82,7 +82,7 @@ Rules for editing this file:
 
 ## Phase 2 — LLM extraction
 
-- [ ] **T10 — FastAPI `POST /extract/fields`**
+- [x] **T10 — FastAPI `POST /extract/fields`**
   `services/llm.py` (ChatOllama + OllamaEmbeddings factories) and
   `services/chains.py`: classify `docType`, then extract that type's field set
   (spec §6) via a strict JSON parser with one retry. Unfound fields come back

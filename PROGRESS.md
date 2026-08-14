@@ -410,3 +410,54 @@ At T01, `docker compose down` the old `rag-postgres` before bringing up
   and PROGRESS Iteration 0's host-prerequisites table), expect this to be
   the slowest Verify step yet — budget real wall-clock time for it, and
   don't mistake slow-but-working for broken.
+
+## Iteration 10 — T10 — done
+- Did: `app/services/llm.py` — `@lru_cache`d `get_chat_model()`
+  (`ChatOllama`, `temperature=0`) and `get_embeddings_model()`
+  (`OllamaEmbeddings`), both reading model names from `settings`.
+  `app/services/chains.py`: `FIELD_SETS` transcribed verbatim from spec
+  section 6 for all five doc types; `_extract_json()` does brace-balanced
+  scanning to pull a JSON object out of raw model output (handles markdown
+  fences / trailing prose without needing a strict output parser
+  dependency); `_invoke_json()` wraps one call + one retry with an
+  explicit "that wasn't valid JSON" correction, per spec.
+  `classify_doc_type()` picks one of the five categories (falls back to
+  `"other"` if the model returns something outside the list — never
+  crashes on a bad classification). `extract_fields()` always returns
+  every key in the type's field set, coercing found values to `str` and
+  forcing `value: null, confidence: 0.0` for anything missing/blank/
+  unparseable — never omitted, never guessed. Every prompt opens with
+  explicit "this OCR text IS the real document" framing (carried over
+  from the old RAG app's lesson in this file's Iteration-0 notes about
+  local models refusing with "I can't access files"). `app/schemas/
+  extract.py` + `routes/extract.py` wire `POST /extract/fields` (optional
+  `docType` in the request body skips classification entirely), registered
+  in `main.py`. Chose **0–1 confidence scale** for LLM-extracted fields
+  (vs. OCR's 0–100 scale) since PROJECT_SPEC doesn't fix one — a
+  reasonable convention distinguishing "model self-reported confidence"
+  from "OCR word-level confidence," not specified anywhere else so noting
+  the assumption here.
+- Verified: backgrounded uvicorn, confirmed `ollama serve` reachable
+  first. Ran actual OCR on `sample-invoice.png` to get real OCR text (not
+  hand-typed), POSTed it to `/extract/fields` -> `docType: "invoice"`,
+  `invoice_number: "INV-2026-0042"`, confidence 1.0, and in fact **every**
+  field extracted correctly (vendor, dates, totals, currency) — no retry
+  needed, ~19s total for classify + extract on this 3B model. Also
+  spot-checked the "unfound field" contract with sparse text
+  (`"INVOICE\nInvoice Number: INV-9999"` + explicit `docType: "invoice"`
+  override): `invoice_number` came back populated, all nine other fields
+  came back `value: null, confidence: 0.0` exactly as spec requires — ~8s.
+  Cleaned up the scratchpad temp file and killed the background process
+  before committing.
+- Commit: ff5c023
+- Next: T11 — Extract stage in the worker. Chains `extract` after `ocr` in
+  `api-node/src/services/worker.js`'s `STAGE_HANDLERS`: call
+  `POST /extract/fields` with the concatenated page text (same shape as
+  `GET /api/documents/:id/text` already produces), upsert into
+  `extracted_fields` (`ON CONFLICT (document_id, field_key)`), set
+  `documents.doc_type` + `status='extracted'`, queue an `embed` job (T09
+  explicitly did NOT queue past `ocr_done` — this is where that chain
+  starts). Needs a new `ocrClient.extractFields()` wrapper alongside the
+  existing `splitPdf`/`ocrPage`. Both api-node and ocr-service need to be
+  up together, plus Postgres; expect the same ~20s-per-document LLM
+  latency found in this iteration.
