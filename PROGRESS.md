@@ -773,3 +773,51 @@ At T01, `docker compose down` the old `rag-postgres` before bringing up
   actions-render checks; the reprocess-returns-to-ready and delete-
   removes-files behaviors can be verified at the API+filesystem level via
   direct HTTP calls the same way T17's flow was.
+
+## Iteration 18 — T18 — done
+- Did: `documentService.reprocessDocument(id)` sets `status='processing'`
+  immediately and deletes existing `chunks` before queueing a fresh `ocr`
+  job — **caught a real bug before it shipped**: `pages` and
+  `extracted_fields` upsert by their own per-document unique keys, so
+  reprocessing them is naturally idempotent, but `chunks` has no such key
+  (just `document_id`/`chunk_index`, not unique together), so a second
+  embed run would silently double up rows next to the old ones instead of
+  replacing them — deleting first avoids that. `deleteDocument(id)`
+  deletes the `documents` row (cascades to `pages`/`extracted_fields`/
+  `chunks`/`jobs` via the existing FKs from T02) then calls the restored
+  `storageService.removeDocumentFiles()` (removed as out-of-scope back in
+  T06, now genuinely needed). Both wired through
+  `documentsController.js` + `routes/documents.js`.
+  web: `StatusBadge.jsx` (color-coded pill per `documents.status`),
+  `hooks/useDocuments.js`, `DocumentsPage.jsx` (table + empty state +
+  per-row open/reprocess/delete, delete uses an inline confirm/cancel
+  toggle rather than a native `confirm()` dialog). Added
+  `reprocessDocument`/`deleteDocument` to `api/client.js` (deferred from
+  T16 since the endpoints didn't exist yet).
+- Verified: `npm run build` -> 51 modules, `dist/` produced, clean.
+  Backend, live: uploaded the invoice, waited for `ready`, checked
+  `chunks` count (1) **before** reprocessing. Called reprocess + an
+  immediate follow-up `GET` in the same script (to catch the state before
+  the worker's 2s poll could advance it) -> `status: "processing"`
+  confirmed. Polled back to `ready`, re-checked `chunks` count -> still
+  **1**, not 2 — confirms the duplicate-accumulation fix actually works,
+  not just that it compiles. Then deleted the document -> `{"ok":true}`,
+  confirmed both `storage/originals/<id>` and `storage/pages/<id>` no
+  longer exist on disk (`find` reported "No such file or directory" for
+  both), and the `documents` row count for that id is 0. Also confirmed
+  `GET /api/documents`'s response shape matches exactly what
+  `DocumentsPage`/`useDocuments` read from it. Cleaned up remaining test
+  rows/files, killed both background processes. Same T17 caveat applies
+  to the actual button-click/table-render UI — verified at the API +
+  filesystem level, not literal mouse interaction (no browser-automation
+  tool available this session).
+- Commit: 9ba4ec2
+- Next: T19 — Document detail: page viewer + text pane. `PageViewer.jsx`
+  (page image via the already-built `getPageImageUrl()`, prev/next, "page
+  N of M", zoom fit/100%) beside `TextPane.jsx` (that page's `ocr_text`,
+  `ocr_confidence` badge, copy button). Replaces the `DocumentDetailPage`
+  placeholder from T16 with a real fetch of `GET /api/documents/:id` (`
+  pages` array already has everything needed: `image_path` isn't exposed
+  directly but `page_number` + `getPageImageUrl(id, n)` is). Use the T05
+  fixtures' 2-page contract to verify both pages render distinct
+  image+text+confidence.

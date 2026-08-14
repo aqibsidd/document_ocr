@@ -139,7 +139,7 @@ Rules for editing this file:
   status until `ready`, with a link to the document. Handles and displays 400/502.
   Verify: `npm run build` passes; with all services up, dragging `sample-invoice.png` in the browser reaches `ready` and the document detail link works.
 
-- [ ] **T18 — Documents list page**
+- [x] **T18 — Documents list page**
   Table: name, `StatusBadge`, doc type, pages, created date, actions
   (open, reprocess, delete with confirm). Empty state. Also wire
   `POST /api/documents/:id/reprocess` and `DELETE /api/documents/:id` in the
