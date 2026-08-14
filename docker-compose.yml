@@ -1,17 +1,16 @@
-version: "3.8"
 services:
   postgres:
     image: pgvector/pgvector:pg16
-    container_name: rag-postgres
+    container_name: ocr-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: raguser
-      POSTGRES_PASSWORD: ragpassword
-      POSTGRES_DB: ragdb
+      POSTGRES_USER: ocruser
+      POSTGRES_PASSWORD: ocrpassword
+      POSTGRES_DB: ocrdb
     ports:
       - "5432:5432"
     volumes:
-      - rag_pg_data:/var/lib/postgresql/data
+      - ocr_pg_data:/var/lib/postgresql/data
 
 volumes:
-  rag_pg_data:
+  ocr_pg_data:

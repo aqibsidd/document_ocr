@@ -9,7 +9,9 @@ __pycache__/
 venv/
 
 # Uploaded originals + rendered page images
-storage/
+storage/*
+!storage/**/
+!storage/**/.gitkeep
 backend/uploads/
 api-node/uploads/
 
