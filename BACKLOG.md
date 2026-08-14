@@ -72,7 +72,7 @@ Rules for editing this file:
   preprocessing per spec §6, confidence = mean word conf excluding `-1`.
   Verify: `curl -s -X POST localhost:8000/ocr/page -H 'content-type: application/json' -d '{"imagePath":"<abs>/storage/fixtures/sample-invoice.png"}'` returns text containing `INV-2026-0042`, a `confidence` between 1 and 100, and a `wordCount` > 5.
 
-- [ ] **T09 — OCR job worker end-to-end**
+- [x] **T09 — OCR job worker end-to-end**
   `services/jobQueue.js` (claim with `FOR UPDATE SKIP LOCKED`, attempts,
   timings, failure after `JOB_MAX_ATTEMPTS`) and `services/worker.js` running
   the `ocr` stage: split PDFs, OCR each page, insert `pages` rows, set

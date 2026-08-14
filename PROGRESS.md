@@ -359,3 +359,54 @@ At T01, `docker compose down` the old `rag-postgres` before bringing up
   `storage/originals/<docId>/<name>` (T06) — worker needs to write split
   page images to `storage/pages/<docId>/page-NNNN.png` per the spec's
   folder layout, not wherever ocr-service defaults to.
+
+## Iteration 9 — T09 — done
+- Did: `services/jobQueue.js` — `claimNextJob(type)` runs
+  `SELECT ... FOR UPDATE SKIP LOCKED LIMIT 1` inside a transaction (the
+  `FOR UPDATE` clause has to come *after* `ORDER BY`/`LIMIT`, not before —
+  tripped on this once while drafting), then sets `status='running'`,
+  `attempts += 1`, `started_at=now()`. `completeJob`/`failJob` (requeues
+  to `'queued'` until `job.attempts >= JOB_MAX_ATTEMPTS`, then
+  `'failed'`), `createJob`, and read helpers (`listJobs`, `getJobById`)
+  reused by the jobs API. `services/worker.js`: the `ocr` stage handler —
+  PDFs go through `ocrClient.splitPdf()` into
+  `storage/pages/<docId>/page-NNNN.png`; non-PDF single-image uploads are
+  copied as-is to `page-0001.png` (no image-conversion library in
+  api-node, so this is exact for PNG uploads and best-effort for
+  jpeg/tiff/webp — **known limitation, untested by anything in
+  BACKLOG/fixtures**, flagging rather than adding a new dependency for an
+  untested path). Every page gets OCR'd via `ocrClient.ocrPage()` and
+  upserted into `pages` (`ON CONFLICT (document_id, page_number)`), then
+  the document gets `page_count` + `status='ocr_done'`. `setInterval`
+  poll loop, `startWorker()`/`stopWorker()` exported, auto-starts from
+  `server.js` when `WORKER_ENABLED=true` and standalone via the new
+  `npm run worker`. Added `getDocumentText`/`getPageImagePath` to
+  `documentService.js`, `jobsController.js` + `routes/jobs.js`, and the
+  two new document routes (`.../text`, `.../pages/:n/image` via
+  `res.sendFile`, which sets `content-type` from the `.png` extension
+  regardless of the underlying bytes — incidentally papers over the
+  jpeg/tiff/webp limitation above for *this specific header*, though the
+  bytes themselves would still be wrong for that untested path).
+- Verified end-to-end with Postgres + ocr-service + api-node (worker
+  auto-started) all up: uploaded `sample-contract.pdf` -> polled
+  `GET /api/jobs?documentId=<id>` -> `succeeded` after ~5s. `GET
+  .../text` -> `pageCount: 2`, both `CONTRACT PAGE ONE MARKER ALPHA-7731`
+  and `...TWO MARKER BETA-2290` present. `GET .../pages/1/image` ->
+  `content-type: image/png`, 1.1MB body. Also exercised the untested
+  non-PDF branch as a bonus check: uploaded `sample-invoice.png`,
+  confirmed `status: ocr_done`, `page_count: 1`, one `pages` row, job
+  `succeeded` — the single-image path works correctly (PNG, so no
+  format-mismatch concern there). Cleaned up all test rows
+  (`DELETE FROM pages; DELETE FROM jobs; DELETE FROM documents;`) and
+  generated files under `storage/{originals,pages}` before committing,
+  then killed both background processes.
+- Commit: 791a33c
+- Next: T10 — FastAPI `POST /extract/fields`. First task to actually call
+  the LLM (`ChatOllama`, `llama3.2`). Uses the invoice OCR text from T08 —
+  expects `docType:"invoice"` and `invoice_number` containing
+  `INV-2026-0042`. `services/llm.py` + `services/chains.py` are new;
+  ocr-service isn't running right now (killed after this iteration).
+  Given the model is a 3B model on an 8GB M1 (per PROJECT_SPEC section 9
+  and PROGRESS Iteration 0's host-prerequisites table), expect this to be
+  the slowest Verify step yet — budget real wall-clock time for it, and
+  don't mistake slow-but-working for broken.
