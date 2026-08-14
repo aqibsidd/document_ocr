@@ -5,6 +5,7 @@ pytesseract
 pdf2image
 pillow
 langchain
+langchain-text-splitters
 langchain-ollama
 httpx
 pytest

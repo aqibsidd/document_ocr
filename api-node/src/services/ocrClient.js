@@ -74,3 +74,39 @@ export async function extractFields(text, docType) {
   }
   return data; // { docType, fields: [{ key, value, confidence, sourcePage }] }
 }
+
+export async function chunkPages(pages, { chunkSize, overlap } = {}) {
+  const body = { pages };
+  if (chunkSize !== undefined) body.chunkSize = chunkSize;
+  if (overlap !== undefined) body.overlap = overlap;
+
+  const { ok, status, data } = await requestJson(
+    "/chunk",
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    },
+    30000
+  );
+  if (!ok) {
+    throw new Error(`ocr-service /chunk failed (${status}): ${JSON.stringify(data)}`);
+  }
+  return data; // { chunks: [{ pageNumber, chunkIndex, content }] }
+}
+
+export async function embedTexts(texts) {
+  const { ok, status, data } = await requestJson(
+    "/embed",
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ texts }),
+    },
+    60000
+  );
+  if (!ok) {
+    throw new Error(`ocr-service /embed failed (${status}): ${JSON.stringify(data)}`);
+  }
+  return data; // { embeddings: [[...]], dim }
+}

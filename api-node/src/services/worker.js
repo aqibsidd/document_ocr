@@ -120,9 +120,46 @@ async function runExtractStage(job) {
   await jobQueue.createJob(document.id, "embed");
 }
 
+function toVectorLiteral(vector) {
+  return `[${vector.join(",")}]`;
+}
+
+// The embed stage: chunk every page's OCR text, embed each chunk, insert
+// into `chunks`, then the document is ready.
+async function runEmbedStage(job) {
+  const document = await getDocument(job.document_id);
+  if (!document) {
+    throw new Error(`Document ${job.document_id} not found`);
+  }
+
+  const { rows: pageRows } = await pool.query(
+    "SELECT page_number, ocr_text FROM pages WHERE document_id = $1 ORDER BY page_number",
+    [document.id]
+  );
+  const pages = pageRows.map((p) => ({ pageNumber: p.page_number, text: p.ocr_text || "" }));
+
+  const { chunks } = await ocrClient.chunkPages(pages);
+
+  if (chunks.length > 0) {
+    const { embeddings } = await ocrClient.embedTexts(chunks.map((c) => c.content));
+
+    for (let i = 0; i < chunks.length; i++) {
+      const chunk = chunks[i];
+      await pool.query(
+        `INSERT INTO chunks (document_id, page_number, chunk_index, content, embedding)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [document.id, chunk.pageNumber, chunk.chunkIndex, chunk.content, toVectorLiteral(embeddings[i])]
+      );
+    }
+  }
+
+  await setDocumentFields(document.id, { status: "ready" });
+}
+
 const STAGE_HANDLERS = {
   ocr: runOcrStage,
   extract: runExtractStage,
+  embed: runEmbedStage,
 };
 
 async function processOnce() {
