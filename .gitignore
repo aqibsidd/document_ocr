@@ -1,0 +1,20 @@
+node_modules/
+.env
+*.log
+
+# Python (ocr-service)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Uploaded originals + rendered page images
+storage/
+backend/uploads/
+api-node/uploads/
+
+# Build output
+dist/
+.vite/
+
+.DS_Store

@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(claude plugin *)",
+      "Bash(git -C /Users/mudassirsiddiqui/Downloads/rag-chat-app init -q)",
+      "Bash(git -C /Users/mudassirsiddiqui/Downloads/rag-chat-app add -A)",
+      "Bash(git -C /Users/mudassirsiddiqui/Downloads/rag-chat-app -c 'user.name=Mudassir Siddiqui' -c user.email=aqib.siddiqui@ambak.com commit -q -m 'Working RAG chat app \\(Ollama + LangChain + Express + React + pgvector\\) *)",
+      "Bash(git -C /Users/mudassirsiddiqui/Downloads/rag-chat-app log --oneline)",
+      "Bash(git -C /Users/mudassirsiddiqui/Downloads/rag-chat-app ls-files)"
+    ]
+  }
+}
