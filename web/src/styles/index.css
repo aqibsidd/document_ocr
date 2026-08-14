@@ -401,3 +401,72 @@ th {
   overflow: auto;
   margin: 0;
 }
+
+/* --- Field editor (T20) --- */
+
+.field-editor-card {
+  margin-top: 16px;
+}
+
+.field-editor-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.field-editor-header h3 {
+  margin: 0;
+}
+
+.field-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.field-row:last-child {
+  border-bottom: none;
+}
+
+.field-row-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 200px;
+  flex-shrink: 0;
+}
+.field-key {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.field-row-input {
+  flex: 1;
+  min-width: 160px;
+  padding: 6px 10px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.field-row-unfound .field-row-input {
+  border-color: var(--warning);
+}
+.field-row-unfound .field-row-input::placeholder {
+  color: var(--warning);
+}
+
+.field-verify-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}

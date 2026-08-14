@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import PageViewer from "../components/PageViewer.jsx";
 import TextPane from "../components/TextPane.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
+import FieldEditor from "../components/FieldEditor.jsx";
 import { getDocument } from "../api/client.js";
 
 export default function DocumentDetailPage() {
@@ -47,8 +48,15 @@ export default function DocumentDetailPage() {
     );
   }
 
-  const { document, pages } = data;
+  const { document, pages, fields } = data;
   const currentPage = pages.find((p) => p.page_number === pageNumber);
+
+  function handleFieldSaved(savedField) {
+    setData((prev) => ({
+      ...prev,
+      fields: prev.fields.map((f) => (f.field_key === savedField.field_key ? savedField : f)),
+    }));
+  }
 
   return (
     <div>
@@ -72,6 +80,10 @@ export default function DocumentDetailPage() {
           <p>No pages yet — this document hasn&apos;t finished OCR.</p>
         </div>
       )}
+
+      <div className="card field-editor-card">
+        <FieldEditor documentId={id} fields={fields} onSaved={handleFieldSaved} />
+      </div>
     </div>
   );
 }
